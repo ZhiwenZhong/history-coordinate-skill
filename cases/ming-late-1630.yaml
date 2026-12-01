@@ -1,0 +1,92 @@
+id: ming-late-1630
+name: 明末（崇祯三年，1630）
+polity: 明
+snapshot_year: 1630
+level: 国家
+status: provisional
+
+outcome:
+  type: collapse
+  year: 1644
+  note: 1644 年李自成入北京，崇祯自缢；随后清军入关。
+
+scores:
+  D1.extraordinary_levies:
+    value: 3
+    confidence: high
+    evidence:
+      - "[明史·食货志] 辽饷自万历四十六年（1618）起按亩加派，此后数次追加，崇祯三年再加 (B)"
+    note: 剿饷（1637）、练饷（1639）在快照之后，不计入；仅辽饷一项已持续 12 年且多次追加。
+  D1.monetary_anchor:
+    value: 2
+    confidence: low
+    evidence:
+      - "[Atwell 1982, Past & Present 95] 1630 年代白银流入减少导致银贵 (C)"
+    contested: "von Glahn (1996, Fountain of Fortune) 等质疑 1630 年代白银流入骤降的规模与影响。"
+  D1.arrears:
+    value: 3
+    confidence: medium
+    evidence:
+      - "[明史·袁崇焕传等] 辽东与九边长期欠饷；崇祯元年宁远兵变因欠饷而起 (B)"
+  D2.army_effectiveness:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[明史·流贼传] 1627 年起陕西民变，至 1630 年未能平定 (B)"
+    note: 卫所制已名存实亡，作战依赖募兵。
+  D2.violence_outsourcing:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[明史·兵志] 卫所衰败，主力转为募兵与将领家丁 (B)"
+  D2.military_burden:
+    value: 3
+    confidence: medium
+    evidence:
+      - "[黄仁宇 1974, Taxation and Governmental Finance in Sixteenth-Century Ming China] 军费为财政最大项 (C)"
+    note: 辽东军费的具体占比待核对。
+  D3.factionalism:
+    value: 3
+    confidence: high
+    evidence:
+      - "[明史·魏忠贤传；东林党相关列传] 东林与阉党互相清洗；1627 年魏忠贤倒台后转入钦定逆案清算 (B)"
+  D3.succession:
+    value: 1
+    confidence: medium
+    evidence:
+      - "[明史·光宗本纪] 1620 年泰昌帝在位一月而亡，红丸案、移宫案 (B)"
+    note: 嫡长继承规则本身清晰，但国本之争与连续非常态交接造成政治动荡。
+  D4.subsistence_shock:
+    value: 3
+    confidence: high
+    evidence:
+      - "[Parker 2013, Global Crisis] 小冰期；1628 年起陕西连年大旱 (C)"
+  D4.displaced:
+    value: 3
+    confidence: medium
+    evidence:
+      - "[明史·流贼传] 崇祯二年（1629）裁撤驿站，李自成即为被裁驿卒 (B)"
+    note: 饥民、逃兵与被裁驿卒合流。
+  D5.public_to_private:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[明史·食货志] 藩王庄田与士绅优免、土地兼并 (B)"
+  D6.relative_power:
+    value: 2
+    confidence: high
+    evidence:
+      - "[明史] 1619 年萨尔浒之败后辽东战略主动权丧失 (B)"
+  D6.multi_front:
+    value: 3
+    confidence: high
+    evidence:
+      - "[明史] 1629 年己巳之变后金军破关入塞，同时陕西民变扩散 (B)"
+  D7.complexity_cost:
+    value: 2
+    confidence: low
+    evidence:
+      - "[明史·食货志] 宗室禄米负担沉重 (B)"
+    note: 宗室人口与禄米总额的数字待核对。
+
+survival_mechanisms: []

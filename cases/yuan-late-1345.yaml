@@ -1,0 +1,67 @@
+id: yuan-late-1345
+name: 元末（至正五年，1345）
+polity: 元
+snapshot_year: 1345
+level: 国家
+status: provisional
+
+outcome:
+  type: collapse
+  year: 1368
+  note: 1351 年贾鲁治河期间红巾军起事；1368 年明军入大都，元顺帝北走，元在中原的统治终结（北元在漠北延续）。
+
+scores:
+  D3.succession:
+    value: 3
+    confidence: high
+    evidence:
+      - "[元史·本纪] 1307 年成宗死后至 1333 年顺帝即位，武宗至顺帝共九帝，含南坡之变（1323）、两都之战（1328） (B)"
+    note: 蒙古忽里台推举传统与中原嫡长继承制冲突，每次交接都伴随即位赏赐与权臣崛起。
+  D3.factionalism:
+    value: 3
+    confidence: high
+    evidence:
+      - "[元史·燕铁木儿传；伯颜传；脱脱传] 燕铁木儿、伯颜相继专权；1340 年脱脱逐伯颜 (B)"
+  D3.legitimacy:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[元史·选举志] 伯颜当政时于 1335 年罢科举，伯颜倒台后恢复 (B)"
+    note: 四等人制度使南人精英长期被排斥于中枢之外。
+  D1.tax_base_erosion:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[元史·食货志] 对诸王、勋贵与寺院的大量赐田 (B)"
+    note: 赐田多享优免，税基收缩。具体规模待核对。
+  D1.monetary_anchor:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[彭信威《中国货币史》] 元中后期宝钞持续贬值 (C)"
+    note: 至正变钞（1350）在快照之后，不计入评分。
+  D4.subsistence_shock:
+    value: 3
+    confidence: high
+    evidence:
+      - "[元史·顺帝本纪；河渠志] 至正四年（1344）黄河决白茅堤，山东、河南大片受灾 (B)"
+  D4.displaced:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[元史·顺帝本纪] 黄河决口后的流民记载 (B)"
+    note: 规模待核对。
+  D2.army_effectiveness:
+    value: 1
+    confidence: low
+    evidence:
+      - "[元史·顺帝本纪] 1337–1338 年河南棒胡、江西周子旺等起事被平定 (B)"
+    note: 1351 年后正规军无力平定红巾军是快照之后的事，不计入。
+  D5.public_to_private:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[元史·伯颜传] 权臣聚敛 (B)"
+    note: 赐田与权臣聚敛并行。
+
+survival_mechanisms: []

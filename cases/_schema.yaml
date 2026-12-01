@@ -1,0 +1,31 @@
+# 案例模板（文件名以 _ 开头的不会进入案例库）
+# 复制本文件为 cases/<id>.yaml 后填写。
+
+id: example-polity-1900          # 唯一 id：政体-快照年
+name: 示例政体（1900 年快照）
+polity: 示例
+snapshot_year: 1900              # 评分所对应的时点
+level: 国家                       # 个人 / 组织 / 国家 / 国际体系
+status: provisional              # provisional（未核实）| verified（已逐条对照证据）
+
+# 结局：用于类比检索时的"后来发生了什么"
+# type: collapse | dissolved | survived | reformed | transformed | ongoing
+outcome:
+  type: ongoing
+  year: null                     # 结局发生年（survived 填观察终点或最终终结年）
+  note: ""
+
+# 防止后见之明：评分只能使用快照年及之前可以观察到的信息。
+# 快照之后才发生的事件写进 outcome.note，不能用来抬高评分。
+
+scores:
+  D1.extraordinary_levies:       # 指标 id 见 framework/indicators.yaml
+    value: 2                     # 0–3
+    confidence: medium           # high / medium / low
+    evidence:                    # 至少一条；格式见 framework/evidence-tiers.md
+      - "[作品·卷/章] 内容摘要 (B)"
+    note: ""
+    contested: ""                # 有学术争议时写出对立观点
+
+# 存活/改革案例尤其重要：写清"为什么同样的信号没有导致同样的结局"
+survival_mechanisms: []

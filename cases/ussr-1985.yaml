@@ -1,0 +1,94 @@
+id: ussr-1985
+name: 苏联（1985，戈尔巴乔夫上台）
+polity: 苏联
+snapshot_year: 1985
+level: 国家
+status: provisional
+
+outcome:
+  type: dissolved
+  year: 1991
+  note: 1986 年油价暴跌、1989 年东欧剧变、1991 年八一九事件失败，同年 12 月解体为 15 国。
+
+scores:
+  D1.monetary_anchor:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[苏联经济史研究] 价格管制下的隐性通胀与普遍短缺（货币过剩） (C)"
+  D1.debt_service:
+    value: 1
+    confidence: low
+    evidence:
+      - "[苏联外债研究] 硬通货外债上升 (C)"
+    note: 1986 年油价下跌导致外汇收入锐减在快照之后，不计入。
+  D2.army_effectiveness:
+    value: 1
+    confidence: medium
+    evidence:
+      - "[阿富汗战争研究] 1979 年起出兵阿富汗，陷入僵持 (C)"
+  D2.military_burden:
+    value: 3
+    confidence: medium
+    evidence:
+      - "[CIA 估计] 国防开支约占 GNP 15%–17% (C)"
+    contested: "苏联解体后部分研究给出更高估计；GNP 本身的估算也存在争议。"
+  D3.succession:
+    value: 2
+    confidence: high
+    evidence:
+      - "[史实] 1982–1985 年勃列日涅夫、安德罗波夫、契尔年科三位总书记相继在任上去世 (A)"
+  D3.legitimacy:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[苏联史研究] 1956 年苏共二十大后意识形态权威受损；勃列日涅夫时期停滞 (C)"
+  D3.office_selling:
+    value: 1
+    confidence: low
+    evidence:
+      - "[苏联史研究] 干部任用制（nomenklatura）的特权与人情网络 (C)"
+  D4.real_wage:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[苏联经济史研究] 增长放缓与消费品短缺 (C)"
+  D4.subsistence_shock:
+    value: 1
+    confidence: medium
+    evidence:
+      - "[苏联农业研究] 1970–80 年代依赖大规模粮食进口 (C)"
+  D5.public_to_private:
+    value: 1
+    confidence: low
+    evidence:
+      - "[苏联史研究] 影子经济与干部特权 (C)"
+    note: 1987 年后的"自发私有化"在快照之后，不计入。
+  D6.relative_power:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[Maddison Project] 相对美国、西欧、日本的经济份额下降；军事上维持对等 (A)"
+  D6.overstretch:
+    value: 3
+    confidence: medium
+    evidence:
+      - "[Kennedy 1987] 对东欧的能源补贴、对古巴和越南的援助、阿富汗战争 (C)"
+  D6.multi_front:
+    value: 2
+    confidence: high
+    evidence:
+      - "[史实] 欧洲面对北约，远东中苏边境自 1969 年后长期重兵对峙，另有阿富汗战场 (A)"
+  D7.tech_gap:
+    value: 3
+    confidence: high
+    evidence:
+      - "[科技史研究] 微电子与计算机领域落后西方一代以上（受巴统管制） (C)"
+  D7.carrying_capacity:
+    value: 0
+    confidence: medium
+    evidence:
+      - "[能源统计] 世界主要油气生产国 (A)"
+    note: 能源充足，但财政依赖油气出口收入——风险体现在 D1 而非 D7。
+
+survival_mechanisms: []

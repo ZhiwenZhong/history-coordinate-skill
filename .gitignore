@@ -1,0 +1,16 @@
+# corpus: never commit source texts or the derived index (copyright)
+corpus/raw/*
+!corpus/raw/.gitkeep
+corpus/*.sqlite
+*.sqlite-journal
+
+# python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/
+
+# os
+.DS_Store

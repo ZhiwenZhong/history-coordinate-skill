@@ -1,0 +1,94 @@
+id: qing-1860
+name: 清（咸丰十年，1860）——反例：信号极强却又延续 52 年
+polity: 清
+snapshot_year: 1860
+level: 国家
+status: provisional
+
+outcome:
+  type: survived
+  year: 1912
+  note: 快照后经历辛酉政变（1861）与同治中兴，太平天国于 1864 年被镇压；王朝延续至 1912 年溥仪退位。
+
+scores:
+  D1.extraordinary_levies:
+    value: 3
+    confidence: high
+    evidence:
+      - "[清史稿·食货志] 1853 年起厘金在扬州试行，随后推广各省 (B)"
+  D1.monetary_anchor:
+    value: 3
+    confidence: medium
+    evidence:
+      - "[彭信威《中国货币史》] 1853 年起发行官票、宝钞与大钱，迅速贬值 (C)"
+  D1.arrears:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[清史稿] 军饷依赖捐输与厘金 (B)"
+  D2.army_effectiveness:
+    value: 3
+    confidence: high
+    evidence:
+      - "[清史稿] 八旗、绿营无力对抗太平军；1860 年江南大营再次溃败 (B)"
+  D2.violence_outsourcing:
+    value: 3
+    confidence: high
+    evidence:
+      - "[清史稿·曾国藩传] 湘军自 1854 年出师，以厘金自筹军饷；1860 年曾国藩任两江总督 (B)"
+  D3.office_selling:
+    value: 3
+    confidence: high
+    evidence:
+      - "[清史稿·选举志] 1850 年代捐纳大规模扩张以筹军费 (B)"
+  D3.factionalism:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[清史稿] 肃顺集团与恭亲王集团的对立 (B)"
+    note: 辛酉政变（1861）在快照之后，不计入。
+  D3.succession:
+    value: 1
+    confidence: low
+    evidence:
+      - "[清史稿·文宗本纪] 1860 年咸丰帝避走热河，身体衰弱 (B)"
+    note: 1861 年幼帝即位、两宫垂帘在快照之后，不计入。
+  D3.legitimacy:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[太平天国文献] 太平天国以拜上帝教提出替代性合法性 (A)"
+    note: 关键在于士绅精英并未倒向太平天国，见 survival_mechanisms。
+  D4.subsistence_shock:
+    value: 3
+    confidence: high
+    evidence:
+      - "[清史稿·河渠志] 1855 年黄河于铜瓦厢决口改道 (B)"
+  D4.displaced:
+    value: 3
+    confidence: high
+    evidence:
+      - "[清史稿] 太平天国、捻军波及多省，流民数以百万计 (B)"
+    note: 人口损失的估计差异很大，待核对。
+  D6.relative_power:
+    value: 3
+    confidence: high
+    evidence:
+      - "[中外条约] 1860 年英法联军入北京；同年《北京条约》 (A)"
+  D6.multi_front:
+    value: 3
+    confidence: high
+    evidence:
+      - "[清史稿] 太平天国、捻军、英法联军与俄国边界交涉同时存在 (B)"
+  D7.tech_gap:
+    value: 3
+    confidence: high
+    evidence:
+      - "[军事史研究] 前工业化军队对工业化军队 (C)"
+
+survival_mechanisms:
+  - 精英联盟的选择：太平天国的反儒学纲领把士绅推向清廷，曾国藩以"卫道"动员士绅（《讨粤匪檄》，1854）。
+  - 新财源：厘金与海关关税在旧税基之外提供了现金流。
+  - 外部力量转向：1860 年后列强从攻击清廷转为维持清廷（常胜军等）。
+  - 对手内耗：太平天国 1856 年天京事变后实力受损。
+  - 代价：暴力外包与财权下移形成督抚坐大，为 1911 年各省独立埋下伏笔——短期救命，长期分权。

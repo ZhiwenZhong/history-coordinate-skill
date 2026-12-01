@@ -1,0 +1,279 @@
+# 指标注册表 v0.1
+# 每项指标统一使用 0–3 的序数评分，方向一律为"越高压力越大"。
+# premodern_proxy：前现代社会可用的代理变量；modern_proxy：现代可用的数据序列。
+# anchors：评分锚点。评分时必须附证据（见 evidence-tiers.md）。
+# 带 VERIFY 的条目表示操作化方式需对照原始文献核对。
+
+version: "0.1"
+
+scale:
+  0: 无信号 / 正常
+  1: 轻度信号
+  2: 显著信号
+  3: 严重 / 临界
+
+confidence_weights:
+  high: 1.0
+  medium: 0.6
+  low: 0.3
+
+dimensions:
+  D1: {name: 财政汲取与货币信用, question: 国家能否以可持续方式拿到运转所需资源？}
+  D2: {name: 暴力垄断, question: 合法暴力是否仍集中、有效、可负担？}
+  D3: {name: 精英循环与合法性, question: 精英供需是否平衡，交接规则是否清晰，统治叙事是否可信？}
+  D4: {name: 民生与人口, question: 大众的生存余量与动员潜力如何？}
+  D5: {name: 内部人避险, question: 掌权者自己是否在"做空"这个体制？}
+  D6: {name: 外部均势, question: 相对实力份额与承诺负担如何变化？}
+  D7: {name: 能源-技术底座, question: 承载力、技术代差、维持复杂性的成本如何？}
+
+indicators:
+
+  # ---------------- D1 财政汲取与货币信用 ----------------
+  - id: D1.tax_base_erosion
+    dim: D1
+    name: 税基侵蚀
+    mechanism: 特权阶层（宗室、勋贵、寺院、豁免资产）占有的资源增加，常规税基缩小，负担转嫁到剩余纳税人。
+    premodern_proxy: 免税或优免土地占比；登记户口/田亩数的下降（与实际人口背离）
+    modern_proxy: 税收/GDP 的长期下降；避税与豁免条款规模；影子经济占比
+    data_sources: [正史食货志, 梁方仲《中国历代户口、田地、田赋统计》, IMF Fiscal Monitor, OECD Revenue Statistics]
+    anchors: {0: 税基稳定或扩大, 1: 豁免逐步扩大, 2: 登记税基明显萎缩, 3: 税负集中于少数人且仍不足}
+
+  - id: D1.extraordinary_levies
+    dim: D1
+    name: 临时税常态化
+    mechanism: 常规汲取失效后以临时加征补洞；临时变永久即说明常规汲取能力破产。
+    premodern_proxy: 加派名目数量与持续年数（明末辽饷、剿饷、练饷；清末厘金）
+    modern_proxy: 非常规财政手段（一次性税、金融抑制、特别国债、强制摊派）规模
+    data_sources: [正史食货志, 黄仁宇 Taxation and Governmental Finance in Sixteenth-Century Ming China, IMF Article IV]
+    anchors: {0: 无持续加征, 1: 临时加征 <5 年, 2: 临时加征常态化 >5 年, 3: 多项加征叠加仍无法覆盖支出}
+
+  - id: D1.debt_service
+    dim: D1
+    name: 债务与利息负担
+    mechanism: 利息支出挤占其他支出；借新还旧依赖市场信心。
+    premodern_proxy: 借贷、预征、卖官筹款的频度
+    modern_proxy: 政府利息支出/财政收入；政府债务/GDP 的趋势；外债/外汇储备
+    data_sources: [IMF WEO, Reinhart-Rogoff 危机数据库, 各国财政部]
+    anchors: {0: 利息负担低且稳定, 1: 上升但可控, 2: 利息挤占核心支出, 3: 违约、重组或依赖外部救助}
+
+  - id: D1.monetary_anchor
+    dim: D1
+    name: 货币锚失效
+    mechanism: 以印钞或贬值填补赤字，或因货币供给外生收缩导致钱荒；两者都破坏交换与纳税。
+    premodern_proxy: 纸币超发与贬值（元末至正变钞、清咸丰官票宝钞）；银钱比价异常；私铸
+    modern_proxy: 通胀率及其波动；汇率危机；平行市场汇率溢价
+    data_sources: [彭信威《中国货币史》, Reinhart-Rogoff, IMF IFS]
+    anchors: {0: 币值稳定, 1: 温和通胀或通缩, 2: 高通胀或严重钱荒, 3: 货币被民间拒用或恶性通胀}
+
+  - id: D1.arrears
+    dim: D1
+    name: 体制内欠薪欠饷
+    mechanism: 国家无法向自己的执行者付酬时，执行者转向自筹（贪腐、规费）或倒戈。
+    premodern_proxy: 边军欠饷年数；兵变记录；官员"火耗""规费"自筹程度
+    modern_proxy: 公务员/军队欠薪；地方政府拖欠账款；公共部门实际工资下降
+    data_sources: [正史本纪与列传, 实录, 地方财政审计]
+    anchors: {0: 按时支付, 1: 偶发拖欠, 2: 系统性拖欠, 3: 因欠饷发生兵变或大规模罢工}
+
+  # ---------------- D2 暴力垄断 ----------------
+  - id: D2.army_effectiveness
+    dim: D2
+    name: 正规军效能
+    mechanism: 正规军能否镇压中等规模叛乱，是国家暴力垄断最直接的检验。
+    premodern_proxy: 对数千至数万人规模叛乱的平定时间与结果
+    modern_proxy: 国内安全事件的处置能力；军队实战表现；兵员质量
+    data_sources: [正史, 军事史研究, IISS Military Balance]
+    anchors: {0: 迅速平定, 1: 平定但代价上升, 2: 平定依赖外部或非正规力量, 3: 无法平定}
+
+  - id: D2.violence_outsourcing
+    dim: D2
+    name: 暴力外包
+    mechanism: 国家把暴力交给地方精英、私人或外国；短期救命，长期分权。
+    premodern_proxy: 团练、乡兵、家丁、军阀、雇佣军的比重
+    modern_proxy: 私人军事承包商、民兵、地方武装的规模与自主性
+    data_sources: [正史, 地方志, 军事史研究]
+    anchors: {0: 暴力集中于中央, 1: 局部依赖地方武装, 2: 主力为地方/私人武装, 3: 地方武装自主征税与任免}
+
+  - id: D2.military_burden
+    dim: D2
+    name: 军费负担
+    mechanism: 维持暴力的成本超过它带来的收益时，帝国陷入过度扩张。
+    premodern_proxy: 军费占财政支出比例
+    modern_proxy: 军费/GDP；军费/财政支出
+    data_sources: [SIPRI Military Expenditure Database, 正史食货志]
+    anchors: {0: 负担轻, 1: 上升, 2: 挤占民生与基建, 3: 军费即财政主体且仍不足}
+
+  # ---------------- D3 精英循环与合法性 ----------------
+  - id: D3.elite_overproduction
+    dim: D3
+    name: 精英过剩
+    mechanism: 精英候选人增长快于精英职位，导致精英内斗与反体制精英出现（Turchin）。
+    premodern_proxy: 科举录取率；候补官员积压；宗室/勋贵人口增长
+    modern_proxy: 高学历青年失业率；博士/律师相对岗位过剩；政治候选人与竞选资金膨胀
+    data_sources: [CBDB 中国历代人物传记资料库, 科举登科录, 劳动力调查]
+    anchors: {0: 供需平衡, 1: 竞争加剧, 2: 大量候选人无法进入, 3: 反体制精英组织化}
+
+  - id: D3.office_selling
+    dim: D3
+    name: 晋升与能力脱钩
+    mechanism: 卖官、世袭垄断或忠诚筛选取代能力筛选，官僚系统专业性下降、寒门绝望。
+    premodern_proxy: 捐纳规模；世袭比例
+    modern_proxy: 政治任命比例；腐败感知指数；精英代际流动性
+    data_sources: [正史选举志, Transparency International CPI, 社会流动性研究]
+    anchors: {0: 以能力为主, 1: 局部捐纳或裙带, 2: 捐纳/裙带成为主渠道之一, 3: 职位明码标价}
+
+  - id: D3.factionalism
+    dim: D3
+    name: 精英内斗
+    mechanism: 决策讨论被派系清洗与道德表态取代，改革被政治化扼杀（"否决政治"）。
+    premodern_proxy: 党争、宫廷政变、清洗的频率与烈度
+    modern_proxy: 政治极化指数；立法僵局；高层清洗频率
+    data_sources: [正史, V-Dem, 政治学极化研究]
+    anchors: {0: 分歧在制度内解决, 1: 派系明显, 2: 派系清洗与决策瘫痪, 3: 精英武装冲突或公开分裂}
+
+  - id: D3.succession
+    dim: D3
+    name: 权力交接规则
+    mechanism: 交接规则不清导致每次交接都是一次危机与一次分赃（元朝 1307–1333 年九帝）。
+    premodern_proxy: 单位时间内的君主更替次数；非正常更替比例
+    modern_proxy: 交接是否按成文规则；任期限制的稳定性
+    data_sources: [正史本纪, Archigos 领导人数据集]
+    anchors: {0: 规则清晰且被遵守, 1: 规则存在但有争议, 2: 频繁非正常交接, 3: 交接即内战}
+
+  - id: D3.legitimacy
+    dim: D3
+    name: 合法性叙事可信度
+    mechanism: 统治的理由（天命、意识形态、绩效、程序）是否仍被精英与民众相信。
+    premodern_proxy: 灾异被解读为天谴的频度；民间宗教运动；士人疏离
+    modern_proxy: 对政府/司法/媒体的信任度调查；官方叙事与生活经验的差距
+    data_sources: [Edelman Trust Barometer, World Values Survey, 正史五行志]
+    anchors: {0: 广泛认同, 1: 局部怀疑, 2: 精英层公开怀疑, 3: 官方叙事被普遍视为空洞}
+
+  # ---------------- D4 民生与人口 ----------------
+  - id: D4.real_wage
+    dim: D4
+    name: 实际工资 / 生存余量
+    mechanism: 劳动者购买力下降提高大众动员潜力（Goldstone MMP 的 w⁻¹ 分量）。
+    premodern_proxy: 米价/工价比；人均耕地
+    modern_proxy: 实际工资中位数；住房价格/收入比；相对工资（工资/人均 GDP）
+    data_sources: [Allen 实际工资数据, 粮价档案, ILO, OECD]
+    anchors: {0: 上升, 1: 停滞, 2: 下降, 3: 跌破生存线}
+
+  - id: D4.youth_bulge
+    dim: D4
+    name: 青年人口占比
+    mechanism: 20–29 岁人口占比高时，动员潜力上升（Goldstone、Turchin）。注意：老龄化社会此指标反向失效，动员形态转向其他群体。
+    premodern_proxy: 难以直接测量，可用人口增长阶段推断
+    modern_proxy: 20–29 岁人口/成年人口
+    data_sources: [UN World Population Prospects]
+    anchors: {0: 低, 1: 中, 2: 高, 3: 极高且就业不足}
+
+  - id: D4.displaced
+    dim: D4
+    name: 脱籍流民 / 无业流动人口
+    mechanism: 脱离户籍与保甲控制的人口是起义的原料，只差一个组织者与一个口号。
+    premodern_proxy: 流民规模；裁撤人员（如明末裁驿卒）
+    modern_proxy: 青年失业与"非就业非教育"比例；非正规就业
+    data_sources: [正史, 地方志, ILO]
+    anchors: {0: 少, 1: 局部, 2: 跨省规模, 3: 数百万级且已组织化}
+
+  - id: D4.subsistence_shock
+    dim: D4
+    name: 生存冲击
+    mechanism: 气候、灾荒、瘟疫把边际人群推出生存线；冲击本身不致命，叠加财政与治理失灵才致命。
+    premodern_proxy: 旱涝蝗疫的连续年数与范围；黄河决口
+    modern_proxy: 粮食与能源价格冲击；大流行病；极端天气损失
+    data_sources: [Parker Global Crisis, 正史五行志, FAO 食品价格指数]
+    anchors: {0: 无, 1: 局部一年, 2: 多省多年, 3: 全国性连续冲击}
+
+  - id: D4.urbanization
+    dim: D4
+    name: 城市化速度
+    mechanism: 快速城市化集中了可动员人口（Goldstone/Turchin MMP 的城市化分量）。
+    premodern_proxy: 城市人口估计
+    modern_proxy: 城市人口占比的年变化
+    data_sources: [UN World Urbanization Prospects, Seshat]
+    anchors: {0: 稳定, 1: 缓慢上升, 2: 快速上升, 3: 快速上升且城市就业不足}
+
+  # ---------------- D5 内部人避险 ----------------
+  - id: D5.capital_flight
+    dim: D5
+    name: 资本外逃与窖藏
+    mechanism: 掌权者与富人不再持有本国信用资产。
+    premodern_proxy: 白银窖藏；官员资产转移
+    modern_proxy: 资本外流；海外资产配置；离岸金融数据
+    data_sources: [国际收支平衡表, BIS, 正史]
+    anchors: {0: 无, 1: 上升, 2: 显著, 3: 系统性外逃}
+
+  - id: D5.public_to_private
+    dim: D5
+    name: 公产私化
+    mechanism: 趁权力尚在，把公共资源转为家族私产（圈地、侵吞军饷、贱卖国资）。
+    premodern_proxy: 土地兼并；赐田与庄田；军屯被侵占
+    modern_proxy: 国有资产流失；寡头化私有化；裙带资本主义指数
+    data_sources: [正史食货志, The Economist 裙带资本主义指数（D级，需核对）]
+    anchors: {0: 无, 1: 局部, 2: 普遍, 3: 公共财政被系统性掏空}
+
+  - id: D5.elite_exit
+    dim: D5
+    name: 精英退出
+    mechanism: 精英家属外移、取得外国身份、不再投资本国长期项目（Hirschman 的 exit）。
+    premodern_proxy: 士绅迁徙；修建坞堡自保；对征调阳奉阴违
+    modern_proxy: 高净值移民；精英子女海外教育与定居
+    data_sources: [移民统计, 财富报告（D级，需核对）]
+    anchors: {0: 无, 1: 少数, 2: 明显趋势, 3: 大规模}
+
+  # ---------------- D6 外部均势 ----------------
+  - id: D6.relative_power
+    dim: D6
+    name: 相对实力份额变化
+    mechanism: 实力是份额。份额持续下降时，外部挑战与内部失信相互强化。
+    premodern_proxy: 对主要对手的战绩与领土变化
+    modern_proxy: CINC 份额；GDP(PPP)、制造业增加值、军费的全球份额（hcs power）
+    data_sources: [COW National Material Capabilities, Maddison Project, World Bank WDI, SIPRI]
+    anchors: {0: 上升, 1: 持平, 2: 下降, 3: 快速下降且对手上升}
+
+  - id: D6.overstretch
+    dim: D6
+    name: 承诺/资源比
+    mechanism: 对外承诺（驻军、援助、盟约）增长快于资源基础（Kennedy）。
+    premodern_proxy: 戍边规模与财政之比
+    modern_proxy: 海外驻军与援助承诺/财政收入；同时维持的战区数量
+    data_sources: [Kennedy, IISS, SIPRI]
+    anchors: {0: 承诺小于资源, 1: 相当, 2: 承诺超出资源, 3: 被迫收缩或违约}
+
+  - id: D6.multi_front
+    dim: D6
+    name: 多线压力
+    mechanism: 同时面对两条以上战线（外敌 + 内乱），资源调度陷入顾此失彼。
+    premodern_proxy: 同时存在的外患与内乱
+    modern_proxy: 同时进行的军事、经济、科技对抗方向
+    data_sources: [正史, UCDP 冲突数据]
+    anchors: {0: 单线或无, 1: 单线高强度, 2: 双线, 3: 双线以上且互相牵制}
+
+  # ---------------- D7 能源-技术底座 ----------------
+  - id: D7.carrying_capacity
+    dim: D7
+    name: 承载力与能源
+    mechanism: 人口/需求逼近能源与土地的承载上限（前现代为马尔萨斯约束；现代为能源供给安全）。
+    premodern_proxy: 人均耕地；新作物与垦殖空间
+    modern_proxy: 能源进口依存度；人均能源消费趋势
+    data_sources: [Smil Energy and Civilization, IEA, Energy Institute Statistical Review]
+    anchors: {0: 余量充足, 1: 趋紧, 2: 逼近上限或高度依赖进口, 3: 供给中断}
+
+  - id: D7.tech_gap
+    dim: D7
+    name: 关键技术代差
+    mechanism: 与同时代领先者的技术差距决定对抗中的交换比。
+    premodern_proxy: 军事技术与组织形式的代差（冷兵器 vs 火器 vs 工业化军队）
+    modern_proxy: 半导体、算力、能源技术、生物技术的相对位置
+    data_sources: [科技史研究, OECD MSTI, 专利与论文计量]
+    anchors: {0: 领先, 1: 持平, 2: 落后一代, 3: 落后一代以上且无法追赶}
+
+  - id: D7.complexity_cost
+    dim: D7
+    name: 维持复杂性的边际成本
+    mechanism: 维持现有制度、官僚、供养人口的成本持续上升而收益下降（Tainter）。
+    premodern_proxy: 宗室禄米、冗官冗兵的财政占比
+    modern_proxy: 刚性支出（养老、利息、福利）占财政比重；监管与合规成本
+    data_sources: [Tainter, OECD 财政数据]
+    anchors: {0: 低, 1: 上升, 2: 刚性支出挤占投资, 3: 刚性支出超过收入}

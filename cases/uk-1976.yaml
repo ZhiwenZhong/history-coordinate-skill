@@ -1,0 +1,74 @@
+id: uk-1976
+name: 英国（1976，IMF 危机）——反例：财政货币信号极强，但以改革收场
+polity: 英国
+snapshot_year: 1976
+level: 国家
+status: provisional
+
+outcome:
+  type: reformed
+  year: 1979
+  note: 1978–79 年"不满之冬"后保守党上台，宏观政策体制转向；北海石油收入改善财政与国际收支。
+
+scores:
+  D1.monetary_anchor:
+    value: 3
+    confidence: high
+    evidence:
+      - "[ONS RPI] 1975 年零售物价通胀约 24% (A)"
+  D1.debt_service:
+    value: 3
+    confidence: high
+    evidence:
+      - "[de Vries 1985, The IMF 1972–1978] 1976 年向 IMF 申请约 39 亿美元备用贷款，为当时 IMF 最大一笔 (C)"
+  D1.extraordinary_levies:
+    value: 1
+    confidence: low
+    evidence:
+      - "[英国财政史研究] 收入政策与外汇管制 (C)"
+  D2.army_effectiveness:
+    value: 1
+    confidence: medium
+    evidence:
+      - "[史实] 北爱尔兰冲突持续 (A)"
+  D3.factionalism:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[英国政治史研究] 1972–74 年矿工罢工与「三日工作周」，1974 年希思政府因此下台 (C)"
+  D3.legitimacy:
+    value: 1
+    confidence: medium
+    evidence:
+      - "[King 1975, 'Overload'] 1970 年代关于英国「难以治理」的讨论 (C)"
+  D4.real_wage:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[英国劳动经济研究] 收入政策下实际工资下降 (C)"
+  D5.capital_flight:
+    value: 2
+    confidence: medium
+    evidence:
+      - "[史实] 1976 年英镑危机，外汇管制持续至 1979 年 (A)"
+  D6.relative_power:
+    value: 2
+    confidence: high
+    evidence:
+      - "[Maddison Project] 相对西德、法国、日本的经济份额下降 (A)"
+  D6.overstretch:
+    value: 1
+    confidence: medium
+    evidence:
+      - "[史实] 1971 年已完成苏伊士以东撤军，海外承诺已收缩 (A)"
+  D7.carrying_capacity:
+    value: 0
+    confidence: medium
+    evidence:
+      - "[能源统计] 北海石油自 1975 年起投产 (A)"
+
+survival_mechanisms:
+  - 暴力垄断与合法性基本完好：压力集中在财政与货币维度，D2、D3 没有同时进入高位。
+  - 制度内的纠错通道：选举实现了政策体制的和平更替。
+  - 新资源：北海石油。
+  - 外部支持：IMF 贷款与盟友体系。

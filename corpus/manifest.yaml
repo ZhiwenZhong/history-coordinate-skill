@@ -1,0 +1,38 @@
+# 典籍清单：hcs ingest --manifest corpus/manifest.yaml
+# file 为相对仓库根目录的路径；原文放在 corpus/raw/（已被 .gitignore 排除）。
+# tier：证据等级（见 framework/evidence-tiers.md）
+# copyright：public-domain | copyrighted | unknown —— copyrighted 的原文与索引只留在本地，永不提交。
+# section_pattern：行首匹配的章节标题正则，第一个分组作为章节名；不填则整本为一节。
+# 下面的条目在你上传文件后取消注释并按实际文件名与标题格式调整。
+
+works:
+  # - id: zztj
+  #   title: 资治通鉴
+  #   author: 司马光 等
+  #   file: corpus/raw/资治通鉴.txt
+  #   tier: B
+  #   copyright: public-domain
+  #   section_pattern: '^(卷第?[一二三四五六七八九十百零〇]+.*)$'
+  #   period: [-403, 959]
+  #   tags: [编年体, 中国, 政治史]
+  #   note: 以"鉴戒"为目的，偏重君臣得失，经济数据少；编纂者反对王安石变法。
+
+  # - id: shiji
+  #   title: 史记
+  #   author: 司马迁
+  #   file: corpus/raw/史记.txt
+  #   tier: B
+  #   copyright: public-domain
+  #   section_pattern: '^(.{1,10}(本纪|表|书|世家|列传)第[一二三四五六七八九十]+)\s*$'
+  #   period: [-2600, -100]
+  #   tags: [纪传体, 中国]
+  #   note: 先秦部分为数百年后追述，汉武帝时代接近同时代。
+
+  # - id: diplomacy
+  #   title: 大外交
+  #   author: 基辛格
+  #   file: corpus/raw/大外交.epub
+  #   tier: C
+  #   copyright: copyrighted
+  #   section_pattern: '^(第[一二三四五六七八九十]+章.*)$'
+  #   tags: [国际关系, 均势]
