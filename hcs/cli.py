@@ -1,6 +1,8 @@
 """hcs — 历史坐标系命令行工具.
 
     hcs indicators [--dim D1]
+    hcs mechanisms [--source shiji] [--indicator D1.arrears] [--dim D2] [--id SJ-04]
+    hcs mechanisms --export-md framework/canon
     hcs case validate <case.yaml>...
     hcs case score <case.yaml>
     hcs case compare <case.yaml> [--top 5] [--threshold 0.75]
@@ -20,7 +22,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__, cases as cases_mod, corpus, indicators, power, sdt
+from . import __version__, cases as cases_mod, corpus, indicators, mechanisms, power, sdt
 from .textutil import has_t2s
 
 
@@ -57,6 +59,37 @@ def cmd_indicators(a):
     print(f"\n共 {len(items)} 项指标（注册表 v{reg.version}）")
 
 
+def cmd_mechanisms(a):
+    reg = indicators.load()
+    canon = mechanisms.load(reg=reg)
+    if a.export_md:
+        for p in mechanisms.export_markdown(canon, a.export_md, reg):
+            print(f"✓ {p}")
+        return
+    items = [canon.mechanisms[a.id]] if a.id else canon.filter(a.source, a.indicator, a.dim)
+    if a.json:
+        return _dump([m.__dict__ for m in items])
+    if a.id or len(items) <= 3:
+        for m in items:
+            src = canon.sources[m.source]["title"]
+            print(f"{m.id} {m.name}（{src}，置信度 {m.confidence}）")
+            if m.quote:
+                print(f"  「{m.quote}」")
+            print(f"  出处：{m.locus}\n  机制：{m.statement}")
+            if m.indicators:
+                print(f"  指标：{', '.join(m.indicators)}")
+            for c in m.cases:
+                print(f"  案例：{c}")
+            if m.counter:
+                print(f"  边界：{m.counter}")
+            print()
+        return
+    rows = [[m.id, m.name, canon.sources[m.source]["title"], m.confidence, ",".join(m.indicators) or "—"]
+            for m in items]
+    print(_table(rows, ["id", "机制", "来源", "置信度", "指标"]))
+    print(f"\n共 {len(items)} 张机制卡。用 --id 查看详情。")
+
+
 def cmd_case_validate(a):
     reg = indicators.load()
     bad = 0
@@ -77,8 +110,10 @@ def cmd_case_score(a):
     c = cases_mod.load_case(a.file)
     prof = cases_mod.profile(c, reg)
     hint = cases_mod.phase_hint(prof)
+    trig = mechanisms.triggered(c, mechanisms.load(reg=reg))
     if a.json:
-        return _dump({"id": c.id, "profile": prof, "phase_hint": hint})
+        return _dump({"id": c.id, "profile": prof, "phase_hint": hint,
+                      "triggered_mechanisms": [{"id": m.id, "via": via} for m, via in trig]})
     print(f"{c.name}（快照 {c.snapshot_year}，状态 {c.status}）\n")
     rows = []
     for dim, meta in reg.dimensions.items():
@@ -92,6 +127,12 @@ def cmd_case_score(a):
         yrs = c.years_to_outcome
         print(f"已知结局：{c.outcome.get('type')}（{c.outcome.get('year')}"
               f"{'，快照后 %d 年' % yrs if yrs is not None else ''}）")
+    if trig:
+        print("\n被触发的典籍机制（相关指标 ≥ 2）：")
+        for m, via in trig[: a.top_mech]:
+            print(f"  {m.id:<6} {m.name}  ← {', '.join(via)}")
+        if len(trig) > a.top_mech:
+            print(f"  ……另有 {len(trig) - a.top_mech} 张，加 --top-mech 查看")
 
 
 def cmd_case_compare(a):
@@ -197,6 +238,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp = add("indicators", cmd_indicators, help="列出指标注册表")
     sp.add_argument("--dim")
 
+    sp = add("mechanisms", cmd_mechanisms, help="典籍蒸馏的机制卡")
+    sp.add_argument("--source", help="shiji / zztj / world_wars / religion / technology")
+    sp.add_argument("--indicator")
+    sp.add_argument("--dim")
+    sp.add_argument("--id")
+    sp.add_argument("--export-md", metavar="DIR", help="把机制卡导出为 Markdown")
+
     case = sub.add_parser("case", help="案例：校验、评分、类比")
     csub = case.add_subparsers(dest="case_cmd", required=True)
     for name, fn in (("validate", cmd_case_validate), ("score", cmd_case_score), ("compare", cmd_case_compare)):
@@ -207,6 +255,8 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("files", nargs="+")
         else:
             sp.add_argument("file")
+        if name == "score":
+            sp.add_argument("--top-mech", type=int, default=8)
         if name == "compare":
             sp.add_argument("--library", default=None)
             sp.add_argument("--top", type=int, default=5)

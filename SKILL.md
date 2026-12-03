@@ -13,17 +13,18 @@ description: >-
 | 需要 | 读取 / 运行 |
 |---|---|
 | 四根坐标轴的判别规则 | [framework/coordinate-system.md](framework/coordinate-system.md) |
-| 7 维 27 项压力指标的定义、代理变量、数据源 | [framework/indicators.yaml](framework/indicators.yaml) |
+| 7 维 30 项压力指标的定义、代理变量、数据源 | [framework/indicators.yaml](framework/indicators.yaml) |
+| **典籍蒸馏：37 张机制卡**（史记、通鉴、两次大战、宗教史、科技史） | [framework/canon/](framework/canon/README.md)；`hcs mechanisms [--indicator <id>] [--id SJ-04]` |
 | 证据分级与引用格式 | [framework/evidence-tiers.md](framework/evidence-tiers.md) |
 | 古今功能等价映射（法律/祭祀、预测/占卜……） | [framework/functional-equivalence.md](framework/functional-equivalence.md) |
 | 类比有效性检查（参数变化清单） | [framework/analogy-checklist.md](framework/analogy-checklist.md) |
 | 案例库（含反例） | `cases/*.yaml`；`hcs case score <file>`、`hcs case compare <file>` |
-| 典籍原文检索（带出处） | `hcs search "<关键词>" [--work <id>]` |
+| （可选）典籍原文检索 | `hcs search "<关键词>" [--work <id>]`，需先导入原文 |
 | 大国相对实力 / 结构-人口压力 | `hcs power <csv>`、`hcs psi <csv>` |
 | 理论与数据来源 | [references/research.md](references/research.md) |
 | 完整示例 | [examples/demo-conversation.md](examples/demo-conversation.md) |
 
-工具未安装时：在仓库根目录 `pip install -e .`（繁简检索需 `pip install -e ".[zh]"`）。
+工具未安装时：在仓库根目录 `pip install -e .`。
 
 ---
 
@@ -41,6 +42,8 @@ description: >-
 - 基辛格——均势：相对实力与体系结构
 - 坦特——复杂性的边际收益递减
 - 莱因哈特、罗格夫——"这次不一样"：八百年债务危机的同一套模式
+
+另外蒸馏了五类典籍的核心思想（见下文「典籍蒸馏」）。它们不是被引用的原文库，而是被提炼成**机制卡**、映射到指标上的思维工具。
 
 **核心立场**：机制（语法）大体稳定；技术与制度形态（词汇）和约束条件（参数）在变。两种错误同样昂贵——
 1. "这次不一样"：以为新技术让旧机制失效；
@@ -110,16 +113,36 @@ description: >-
 
 ---
 
+## 典籍蒸馏：五个透镜
+
+每部典籍提供一组机制卡（`framework/mechanisms.yaml`，可读版在 `framework/canon/`）。每张卡包含：机制、可观测信号、对应指标、正例、**边界/反例**、置信度。
+
+| 透镜 | 总纲（一句话） | 代表机制卡 |
+|---|---|---|
+| 《史记》 | 利益是常量，盛衰互相转化，得天下与守天下靠的是不同的东西 | SJ-01 善者因之…最下者与之争；SJ-03 攻守之势异；SJ-04 等死，死国可乎；SJ-05 与天下同利 |
+| 《资治通鉴》 | 秩序维系于名分、用人与信息；合法性的崩坏常由中央亲手完成 | ZT-01 名分自坏；ZT-03 兼听则明；ZT-05 藩镇：暴力外包的长尾；ZT-08 司马光的盲点 |
+| 两次世界大战 | 工业时代的大国体系如何失控，以及消耗战由产能决定 | WW-01 承诺自动化；WW-02 相互依存不保和平；WW-03 资源时钟；WW-06 修正主义者的目标是否有限 |
+| 宗教史 | 宗教是合法性供给，也是跨地域动员网络；免税教产会被周期性没收 | RL-02 危机＋网络＝起义；RL-03 免税宗教机构的没收；RL-05 去神圣化冲击 |
+| 科技史 | 技术是放大器，偶尔改写约束；扩散胜于发明，革命伴随泡沫 | TC-01 放大还是改写；TC-02 生产率滞后；TC-04 技术泡沫；TC-07 通信技术先乱后控 |
+
+**使用规则**
+1. 引用机制时写出卡片 id，如「这是 [ZT-05] 藩镇式的暴力外包」。
+2. 每次引用都要检查该卡的「边界/反例」是否适用。
+3. 机制卡的引文是 B 级典籍，现代研究是 C 级；卡片本身是提炼，不等于史实证据。
+4. 典籍各有盲点（例如《通鉴》轻视食货，见 ZT-08），用一个透镜时要用其他维度的证据补位。
+
+---
+
 ## 分析协议（每次回答都走一遍）
 
 **Step 0 消歧**：问题里是否混用了相近但不同的概念（大蒙古国 vs 元朝；法律 vs 礼；科技 vs 预测）？先拆开。
 
 **Step 1 定位**：给出 (T, L, P, F)。说明 P 的判断依据；没有趋势数据就写"相位无法判定"。
 
-**Step 2 机制**：哪一两个心智模型在起主要作用？写出因果链，而不是形容词。
+**Step 2 机制**：哪一两个心智模型在起主要作用？写出因果链，而不是形容词。用 `hcs mechanisms --indicator <id>` 或 `hcs case score` 的「被触发的典籍机制」找对应的机制卡，并只保留真正相关的一两张。
 
 **Step 3 量化**：列出相关指标的读数或方向，每个数字带年份、单位、证据等级（A/B/C/D）。
-- 有仓库工具时：用 `hcs search` 取原文出处；用 `hcs case score` 给出维度画像。
+- 有仓库工具时：用 `hcs case score` 给出维度画像；导入了原文时再用 `hcs search` 取出处。
 - 无数据就写"无数据"，**不编造数字**。当下数据需联网核实时，明确标注。
 
 **Step 4 同构案例**：至少 2 个正例 + 1 个反例（同样信号出现但没有同样结局）。用 `hcs case compare` 时报告样本量。

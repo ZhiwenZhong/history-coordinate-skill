@@ -1,0 +1,634 @@
+# 典籍蒸馏：机制卡注册表 v0.1
+#
+# 不导入原文，而是把每部典籍/每类历史的核心思想提炼成「机制卡」，并映射到指标体系。
+# 每张卡 = 一条可检验的因果机制 + 可观测信号 + 对应指标 + 正例 + 边界/反例 + 置信度。
+# type: mechanism（因果机制）| method（分析方法或对典籍自身偏差的提醒）
+# 引文只收录高置信度的名句；其余为转述。引文与史实的证据等级见 evidence-tiers.md。
+# framework/canon/*.md 由本文件生成：hcs mechanisms --export-md framework/canon
+
+version: "0.1"
+
+sources:
+  shiji:
+    title: 史记
+    author: 司马迁（约前145–前86?）
+    tier: B
+    worldview: >-
+      「究天人之际，通古今之变」。司马迁把历史看作利益、时势与人的选择共同作用的过程：
+      经济动机是常量（「天下熙熙，皆为利来」），盛衰相互转化（「物盛则衰，时极而转」），
+      得天下与守天下靠的是不同的东西。他同时怀疑「天道无亲，常与善人」——这使《史记》比后来的正史更少道德宿命论。
+    blind_spots:
+      - 先秦部分是数百年后的追述，汉武帝时代则接近同时代，同一部书内部证据等级不同。
+      - 文学性强，人物对话多为重构；关键数字少。
+      - 对汉武帝的财政政策有明显批评立场。
+    use_in_tool: 提供 D1（国家与市场）、D3（精英联盟与改革可信度）、D4（反叛的激励）的机制原型。
+
+  zztj:
+    title: 资治通鉴
+    author: 司马光（1019–1086）等
+    tier: B
+    worldview: >-
+      「鉴于往事，有资于治道」。一部写给决策者的 1362 年编年史，核心关切是秩序如何维持：
+      名分（合法性）一旦由中央亲手破坏便无法恢复；用人的标准决定政权的命运；
+      君主能否听到真实信息决定纠错能力。
+    blind_spots:
+      - 重君臣得失，轻食货与制度结构；量化信息远少于正史《食货志》。
+      - 编纂者反对王安石变法，倾向「祖宗之法」，对改革的评价带有立场。
+      - 以「臣光曰」直接给出道德判断，需要把判断与史实拆开使用。
+    use_in_tool: 提供 D2（暴力外包）、D3（合法性、精英选拔、信息通道、派系）的机制原型；提醒补充结构性数据。
+
+  world_wars:
+    title: 两次世界大战史
+    author: 综合（Clark、Van Evera、Keynes、Kissinger、Tooze、Harrison 等）
+    tier: C
+    worldview: >-
+      两次大战展示了工业时代大国体系如何失控：承诺自动化压缩了决策时间，经济相互依存没有阻止战争，
+      资源时钟逼出孤注一掷，和约的设计决定下一场战争，而长期消耗战最终由产能决定。
+    blind_spots:
+      - 1945 年后核威慑改写了大国全面战争这一参数，类比到核大国之间必须经过参数检查。
+      - 文献以欧洲与美国视角为主，亚洲战场与殖民地视角较少。
+    use_in_tool: 提供 D6（均势、危机稳定性）与 D7（资源与产能）的机制原型。
+
+  religion:
+    title: 宗教史
+    author: 综合（Weber、Durkheim、Cohn、Aron、Voegelin、Berman 等）
+    tier: C
+    worldview: >-
+      在本框架里，宗教被视为两种「政治技术」：一是合法性供给（天命、君权神授、哈里发），
+      二是跨地域的组织与动员网络（太平道、白莲教、拜上帝会、再洗礼派）。
+      它既能稳定秩序，也能在危机中把分散的不满组织起来。宗教机构同时是经济主体：免税的土地与人口会周期性地被国家收回。
+    blind_spots:
+      - 只取宗教的政治与经济功能，不评价信仰内容本身。
+      - 「世俗宗教」（意识形态作为宗教）是类比，适用范围要谨慎。
+    use_in_tool: 提供 D1（宗教机构与税基）、D3（合法性、替代性组织网络）的机制原型。
+
+  technology:
+    title: 科技史
+    author: 综合（Mokyr、David、Perez、Ding、Parker、Eisenstein、Acemoglu & Robinson 等）
+    tier: C
+    worldview: >-
+      技术是放大器，偶尔是约束改写者。通用技术从发明到生产率需要数十年；扩散能力比首发更决定国力；
+      技术革命总伴随金融泡沫；新的通信技术先降低挑战者的组织成本，再被国家学会控制；
+      而当技术威胁既得租金时，精英会阻挡它。
+    blind_spots:
+      - 容易陷入技术决定论；每条机制都要问「制度与组织在中间做了什么」。
+      - 当下技术（如 AI）的影响尚无历史数据，只能用机制类比，置信度天然偏低。
+    use_in_tool: 提供 D7（技术代差、能源）、D1（技术泡沫与信用）、D3（通信技术与组织网络）的机制原型。
+
+mechanisms:
+
+  # =========================================================== 史记
+  - id: SJ-01
+    source: shiji
+    type: mechanism
+    name: 国家与市场的五级关系
+    locus: 《史记·货殖列传》
+    quote: 故善者因之，其次利道之，其次教诲之，其次整齐之，最下者与之争。
+    statement: 国家介入经济的方式越接近「与民争利」（直接经营、没收、垄断），汲取越短期化，税基越被侵蚀，民间投资越退出。
+    signals: [国家直接经营高利润行业, 针对民间财富的特别税或告发制度, 民间资本外逃或窖藏]
+    indicators: [D1.tax_base_erosion, D1.extraordinary_levies, D5.capital_flight]
+    cases:
+      - 汉武帝盐铁官营、均输平准、算缗告缗（《史记·平准书》）
+      - 明万历年间矿监税使
+    counter: 战时动员中国家直接介入可能是唯一可行选择；司马迁对官营的批评带有立场。
+    confidence: medium
+
+  - id: SJ-02
+    source: shiji
+    type: mechanism
+    name: 物盛则衰：积累本身催生过度扩张
+    locus: 《史记·平准书》
+    quote: 物盛则衰，时极而转。
+    statement: 长期积累的财政盈余降低了扩张的门槛，统治者倾向于用存量去换取对外或工程上的成就，直到存量耗尽、转为加征。
+    signals: [财政盈余期启动大规模对外战争或工程, 盈余耗尽后转向卖爵与加征]
+    indicators: [D6.overstretch, D1.extraordinary_levies, D3.office_selling]
+    cases:
+      - 文景积累 → 汉武帝伐匈奴 → 卖武功爵、算缗
+      - 隋文帝积累 → 隋炀帝运河与三征高句丽（见 ZT-04）
+    counter: 积累也可以用于抵御冲击（唐初靠隋的仓储渡过难关）；关键是扩张是否有收益回流。
+    confidence: medium
+
+  - id: SJ-03
+    source: shiji
+    type: mechanism
+    name: 攻守之势异
+    locus: 《史记·秦始皇本纪》引贾谊《过秦论》
+    quote: 仁义不施而攻守之势异也。
+    statement: 赢得权力的组织形式（动员、征服、速度）与维持权力的组织形式（合法性、分配、低成本治理）不同；不转型的征服者会被自己的征服体制拖垮。
+    signals: [战时体制在和平后延续, 征服集团拒绝分享治理权, 统治成本主要依赖暴力]
+    indicators: [D3.legitimacy, D2.military_burden, D7.complexity_cost]
+    cases:
+      - 秦统一后十五年而亡
+      - 大蒙古国 → 元：征服联合体向官僚帝国转型不彻底
+    counter: 秦亡也有交接危机（沙丘之变）的偶然性；清以征服起家却成功转型。
+    confidence: medium
+
+  - id: SJ-04
+    source: shiji
+    type: mechanism
+    name: 等死，死国可乎：反叛的激励计算
+    locus: 《史记·陈涉世家》
+    quote: 今亡亦死，举大计亦死，等死，死国可乎？
+    statement: 当服从与反叛的预期惩罚相同，或服从已无生路时，反叛成为理性选择。规则越僵硬、退路越少，越容易把守法者推向反叛。动员者也会刻意制造「已无退路」的认知。
+    signals: [轻微过失面临严厉惩罚, 失业或失地者没有体制内出路, 动员话语强调「横竖都是死」]
+    indicators: [D4.displaced, D3.legitimacy, D4.real_wage]
+    cases:
+      - 秦二世元年大泽乡起义
+      - 明崇祯二年裁驿，被裁驿卒李自成转入起义
+    counter: 有争议——睡虎地秦简《徭律》所载误期处罚为训斥与罚盾/甲，并非斩首；陈胜所说可能是戍边的军法，也可能是动员修辞。机制本身（感知的激励）不受影响，但史实需核对。
+    confidence: medium
+
+  - id: SJ-05
+    source: shiji
+    type: mechanism
+    name: 与天下同利：精英联盟靠分配维系
+    locus: 《史记·高祖本纪》《淮阴侯列传》
+    quote: 至使人有功当封爵者，印刓敝，忍不能予。
+    statement: 争夺权力阶段，愿意把战利品分给追随者的一方能聚拢更多精英；吝于分配的一方会失去精英。夺权之后，同样的分配承诺会变成需要收回的负担。
+    signals: [核心集团是否兑现奖励, 精英倒戈方向, 夺权后对功臣的处理]
+    indicators: [D3.factionalism, D3.elite_overproduction]
+    cases:
+      - 刘邦「与天下同利」对项羽「印刓敝，忍不能予」
+      - 成吉思汗的分封与战利品分配
+    counter: 刘邦统一后逐一剪除异姓王——分配是阶段性策略，随后转向集权。
+    confidence: medium
+
+  - id: SJ-06
+    source: shiji
+    type: mechanism
+    name: 徙木立信：改革首先是可信度问题
+    locus: 《史记·商君列传》
+    quote: null
+    statement: 改革能否推行，取决于国家能否可信地兑现承诺与惩罚。改革者的第一步往往是用小代价购买可信度；频繁改令会耗尽可信度。
+    signals: [政策是否被兑现, 政策反复的频率, 民间对新政的观望程度]
+    indicators: [D3.legitimacy]
+    cases:
+      - 商鞅立木赏金后推行变法
+      - 反例：王莽改制频繁更改币制与田制（见 ZT-07）；戊戌变法百日而止
+    counter: 可信度是必要条件而非充分条件；商鞅本人最终死于新法。
+    confidence: medium
+
+  - id: SJ-07
+    source: shiji
+    type: method
+    name: 天道是邪非邪：不用德行解释结局
+    locus: 《史记·伯夷列传》
+    quote: 倘所谓天道，是邪非邪？
+    statement: 善人未必善终，恶人未必恶报。分析结局时以机制而非德行为终点；德行只在它改变了激励或联盟时才进入因果链。
+    signals: []
+    indicators: []
+    cases:
+      - 伯夷叔齐饿死而盗跖寿终
+    counter: 不排除德行通过声誉、信任影响结局，但需要写出具体路径。
+    confidence: high
+
+  # =========================================================== 资治通鉴
+  - id: ZT-01
+    source: zztj
+    type: mechanism
+    name: 名分自坏：中央亲手承认篡夺
+    locus: 《资治通鉴·卷一·周纪一》臣光曰（三家分晋）
+    quote: 臣闻天子之职莫大于礼，礼莫大于分，分莫大于名。
+    statement: 当中央无力惩罚地方的事实夺权、转而正式承认它时，临时的权力就变成了永久的权利，合法性的崩坏是中央自己完成的。
+    signals: [中央追认地方自立的人事或税权, 地方拒不执行中央命令而中央默许]
+    indicators: [D3.legitimacy, D2.violence_outsourcing]
+    cases:
+      - 前403年周威烈王封韩赵魏为诸侯
+      - 唐中后期承认河朔藩镇世袭
+      - 1900年东南互保，地方督抚拒奉宣战诏书
+    counter: 承认现实有时是避免内战的理性妥协；司马光的立场是秩序优先。
+    confidence: medium
+
+  - id: ZT-02
+    source: zztj
+    type: mechanism
+    name: 才德之辨：选拔标准决定精英行为
+    locus: 《资治通鉴·卷一·周纪一》臣光曰（智伯之亡）
+    quote: 才者，德之资也；德者，才之帅也。
+    statement: 精英选拔偏重能力，会选出有能力但不受约束的人；偏重忠诚（「德」在实践中常被操作为忠诚），会选出可控但无能的人。体制在两种风险之间取舍，并随危机程度摆动。
+    signals: [晋升依据从考绩转向表态或反之, 能吏与清流的冲突]
+    indicators: [D3.office_selling, D3.factionalism]
+    cases:
+      - 智伯以才亡
+      - 明末崇祯频繁更换督抚（能力与忠诚标准反复摇摆）
+    counter: 「德」难以观测，司马光的方案在实践中常退化为站队筛选。
+    confidence: medium
+
+  - id: ZT-03
+    source: zztj
+    type: mechanism
+    name: 兼听则明，偏信则暗：信息通道决定纠错能力
+    locus: 《资治通鉴·卷一百九十二·唐纪八》贞观二年
+    quote: 兼听则明，偏信则暗。
+    statement: 决策者得到的信息若被单一渠道过滤（近臣、宦官、考核指标），坏消息会被系统性压制，危机在被看见时已无法补救。
+    signals: [谏官或批评者受惩, 统计数据与民间感受背离, 坏消息只通过非正式渠道传播]
+    indicators: [D3.information]
+    cases:
+      - 贞观年间魏征谏诤
+      - 隋炀帝拒谏
+      - 苏联晚期统计失真
+    counter: 信息通道开放本身不保证正确决策；信息过载同样导致失明。
+    confidence: medium
+
+  - id: ZT-04
+    source: zztj
+    type: mechanism
+    name: 富而速亡：存量不能替代流量
+    locus: 《资治通鉴·隋纪》
+    quote: null
+    statement: 巨大的仓储与国库（存量）无法抵消持续过度征发造成的社会耗竭（流量）。动员频率超过社会恢复速度时，富国也会迅速崩溃。
+    signals: [连续多年的大规模徭役或兵役, 储备充足但民变频发]
+    indicators: [D6.overstretch, D4.displaced, D1.arrears]
+    cases:
+      - 隋炀帝开运河、三征高句丽（612–614），618年亡
+      - 秦
+    counter: 隋的仓储后来支撑了唐初，说明存量的价值取决于谁、何时使用它。
+    confidence: medium
+
+  - id: ZT-05
+    source: zztj
+    type: mechanism
+    name: 藩镇：暴力外包的长尾
+    locus: 《资治通鉴·唐纪》安史之乱以后
+    quote: null
+    statement: 危机中把军权与财权一并下放给地方统帅，可以救急；但这种授权会在一代人之内世袭化，并持续一个半世纪地侵蚀中央。
+    signals: [地方统帅同时掌兵、财、人事, 地方税收不再上缴, 统帅职位父子相继]
+    indicators: [D2.violence_outsourcing, D1.tax_base_erosion]
+    cases:
+      - 唐755年安史之乱后节度使坐大，至907年唐亡
+      - 东汉末改刺史为州牧
+      - 清湘军、淮军 → 北洋 → 民国军阀
+    counter: 不外包可能当场亡国（清1860年）；问题在于事后能否收回。宋初「杯酒释兵权」是成功收回的例子。
+    confidence: high
+
+  - id: ZT-06
+    source: zztj
+    type: mechanism
+    name: 党锢：清洗摧毁了吸收危机的精英网络
+    locus: 《资治通鉴·汉纪》桓灵之际
+    quote: null
+    statement: 宫廷派系对士人群体的系统清洗，摧毁了本可在危机中协调地方的精英网络；危机来临时，体制外的组织网络填补空缺。
+    signals: [大规模禁锢或清洗某一精英群体, 被清洗者转向地方或体制外]
+    indicators: [D3.factionalism, D3.counter_networks]
+    cases:
+      - 东汉166、169年两次党锢之祸，184年黄巾起事，同年解除党禁
+      - 明末东林与阉党互相清洗
+    counter: 清洗后体制有时能重建精英网络（如明中期），关键在于外部冲击来得多快。
+    confidence: medium
+
+  - id: ZT-07
+    source: zztj
+    type: mechanism
+    name: 王莽改制：按经典设计、无视激励
+    locus: 《资治通鉴·汉纪》新莽
+    quote: null
+    statement: 依据理想文本而非实际激励与执行能力设计的全面改革，尤其是频繁改变货币，会同时摧毁信用与支持者。
+    signals: [短期内多次货币改革, 改革条文与执行能力脱节, 受益群体与受损群体都不满]
+    indicators: [D1.monetary_anchor, D3.legitimacy]
+    cases:
+      - 王莽王田制与多次币制改革（9–23）
+    counter: 史书对王莽的评价受东汉正统立场影响，其改革动机有学者认为并非全然空想。
+    confidence: medium
+
+  - id: ZT-08
+    source: zztj
+    type: method
+    name: 司马光的盲点：补上食货
+    locus: 《资治通鉴》整体
+    quote: null
+    statement: 《通鉴》擅长解释精英政治中的选择与后果，但系统性低估财政、货币、人口与气候。用通鉴式解释时，必须补充 D1、D4、D7 的结构性证据，并警惕其反变法立场。
+    signals: []
+    indicators: []
+    cases:
+      - 对王安石变法的叙述
+    counter: null
+    confidence: high
+
+  # =========================================================== 两次世界大战
+  - id: WW-01
+    source: world_wars
+    type: mechanism
+    name: 承诺自动化压缩决策时间
+    locus: 1914年七月危机（Van Evera 1984；Clark 2012, The Sleepwalkers）
+    quote: null
+    statement: 动员时间表、联盟连锁义务与「先发制人有利」的信念，把决策窗口从数周压缩到数天甚至数小时，使局部危机自动升级为体系战争。
+    signals: [军事计划要求先发, 盟约义务自动触发, 预警即反应的指挥链]
+    indicators: [D6.crisis_instability, D6.multi_front]
+    cases:
+      - 1914年德国施里芬计划与俄国总动员
+      - 冷战中的预警即发射（launch on warning）
+    counter: 1962年古巴导弹危机中双方主动拉长了决策时间。
+    confidence: medium
+
+  - id: WW-02
+    source: world_wars
+    type: mechanism
+    name: 相互依存不保证和平
+    locus: Angell 1910, The Great Illusion；Copeland 2015, Economic Interdependence and War
+    quote: null
+    statement: 经济相互依存提高了战争成本，但当一方预期未来的贸易与资源准入将被切断时，依存反而成为开战的理由（Copeland 的贸易预期论）。「相互确保破坏」式的经济威慑只在双方都预期依存会持续时有效。
+    signals: [对关键资源的出口管制或禁运, 对未来贸易准入的预期恶化]
+    indicators: [D6.crisis_instability, D7.carrying_capacity]
+    cases:
+      - 1914年前英德互为重要贸易伙伴
+      - 1941年美国冻结日本资产、实际石油禁运后日本开战
+    counter: 冷战后多数高度相互依存的大国之间没有发生战争；依存只是降低概率，不是消除。
+    confidence: medium
+
+  - id: WW-03
+    source: world_wars
+    type: mechanism
+    name: 资源时钟与「现在或永不」
+    locus: 1941年日本决策（Barnhart 1987, Japan Prepares for Total War）
+    quote: null
+    statement: 面对正在关闭的窗口（资源储备耗尽、对手实力上升），国家可能选择高风险的预防性战争，而非接受逐渐衰弱。
+    signals: [关键资源储备可支撑的时间被公开讨论, 决策层强调窗口期]
+    indicators: [D7.carrying_capacity, D6.relative_power]
+    cases:
+      - 1941年日本海军石油储备与南进决策
+      - 1914年德国对俄国铁路建设完成后力量对比的担忧
+    counter: 多数面临窗口关闭的国家选择了妥协或收缩（如1970年代的英国）。
+    confidence: medium
+
+  - id: WW-04
+    source: world_wars
+    type: mechanism
+    name: 开局看战术，消耗看产能
+    locus: Harrison 1998, The Economics of World War II；Tooze 2006, The Wages of Destruction
+    quote: null
+    statement: 短期战役由准备度、战术与组织决定；一旦战争转入消耗，胜负由钢、能源、人口、产能与盟友输血决定。
+    signals: [双方工业产能与军工转化能力的差距, 战争是否已进入第二年]
+    indicators: [D6.relative_power, D7.tech_gap, D2.military_burden]
+    cases:
+      - 1941–1945年轴心国对同盟国的产能差距（hcs power 可量化）
+      - 1914–1918年协约国的封锁与资源优势
+    counter: 产能优势需要时间转化，若对手能在转化前达成战略目标或政治解决，产能不起作用。
+    confidence: high
+
+  - id: WW-05
+    source: world_wars
+    type: mechanism
+    name: 和约的可执行性
+    locus: Keynes 1919, The Economic Consequences of the Peace；Kissinger 1994, Diplomacy
+    quote: null
+    statement: 最不稳定的和约是「战败方无法接受、战胜方又不愿执行」的组合。稳定的安排要么把战败方纳入体系，要么由胜方持续承担执行成本。
+    signals: [战败方的主流政治力量拒绝承认和约, 战胜方执行意愿下降]
+    indicators: [D6.crisis_instability]
+    cases:
+      - 1919年凡尔赛和约 → 1930年代德国修约
+      - 对照：1815年维也纳体系纳入法国；1945年后占领与重建
+    counter: 凡尔赛和约的「过苛」程度在经济史学界仍有争论。
+    confidence: medium
+
+  - id: WW-06
+    source: world_wars
+    type: mechanism
+    name: 修正主义者的目标是否有限
+    locus: Kissinger 1957, A World Restored；1938年慕尼黑
+    quote: null
+    statement: 让步只能稳定目标有限的挑战者。判断方法是看对方在上一次让步之后做了什么：若立刻提出新要求或违约，说明其目标是推翻秩序而非修正秩序。
+    signals: [挑战者在获得让步后的行为, 其公开目标是否可被满足]
+    indicators: [D6.relative_power, D6.crisis_instability]
+    cases:
+      - 1938年慕尼黑协定后，1939年3月德国占领捷克其余部分
+    counter: 把有限目标的对手误判为无限目标，同样会引发不必要的战争。
+    confidence: medium
+
+  - id: WW-07
+    source: world_wars
+    type: mechanism
+    name: 经济崩溃 → 政治极化
+    locus: Eichengreen 1992, Golden Fetters
+    quote: null
+    statement: 僵硬的货币制度（金本位）把经济冲击放大并传导；大规模失业与恶性通胀摧毁中间派，极端政党在数年内从边缘变为主流。
+    signals: [货币制度阻碍危机应对, 失业率急升, 极端政党得票快速上升]
+    indicators: [D1.monetary_anchor, D4.real_wage, D3.legitimacy]
+    cases:
+      - 德国1923年恶性通胀与1929年后大萧条；纳粹党得票从1928年约2.6%升至1932年7月约37%
+    counter: 美国与英国经历大萧条却未出现极端政权，制度韧性与退出金本位的时机不同。
+    confidence: high
+
+  - id: WW-08
+    source: world_wars
+    type: method
+    name: 意识形态让位于地缘
+    locus: 1939年苏德互不侵犯条约；1969年中苏冲突；1972年中美和解
+    quote: null
+    statement: 当安全利益与意识形态亲近发生冲突时，大国按安全利益行动。分析结盟时以威胁与实力分布为主变量，意识形态为次变量。
+    signals: []
+    indicators: [D6.relative_power]
+    cases:
+      - 苏德条约；中苏交恶；中美接近
+    counter: 意识形态会影响对威胁的感知，并非完全无关。
+    confidence: high
+
+  # =========================================================== 宗教史
+  - id: RL-01
+    source: religion
+    type: mechanism
+    name: 宗教作为合法性供给
+    locus: Weber, Wirtschaft und Gesellschaft；天命观；君权神授
+    quote: null
+    statement: 统治者借助神圣来源证明服从的正当性；当灾异、战败或丑闻被解读为神圣授权的撤回，合法性会突然而非渐进地流失。
+    signals: [灾异被广泛解读为天谴, 宗教权威公开与统治者切割]
+    indicators: [D3.legitimacy]
+    cases:
+      - 汉代灾异谴告与罪己诏
+      - 欧洲君权神授与1789年后的断裂
+    counter: 绩效合法性可以部分替代神圣合法性。
+    confidence: high
+
+  - id: RL-02
+    source: religion
+    type: mechanism
+    name: 千年王国运动：危机 + 跨地域网络 = 起义
+    locus: Cohn 1957, The Pursuit of the Millennium；太平道、白莲教、拜上帝会
+    quote: null
+    statement: 民生危机提供了不满，宗教网络提供了跨地域组织、共同语言与末世动员。没有组织网络，饥民只是流民；有了网络，就变成军队。
+    signals: [非官方宗教或教派的快速扩散, 灾荒区域与教派分布重叠, 末世预言流行]
+    indicators: [D3.counter_networks, D4.subsistence_shock, D4.displaced]
+    cases:
+      - 184年黄巾（太平道）
+      - 元末红巾军（白莲教）；1796年川楚白莲教起义
+      - 1851年太平天国（拜上帝会）
+      - 1525年德意志农民战争
+    counter: 多数教派在危机中并未发动起义；起义还需要精英分裂与暴力垄断松动。
+    confidence: high
+
+  - id: RL-03
+    source: religion
+    type: mechanism
+    name: 免税宗教机构的周期性没收
+    locus: 三武一宗灭佛；英格兰解散修道院；法国大革命没收教产
+    quote: null
+    statement: 承平时期，免税的宗教机构不断积累土地与人口，侵蚀国家税基；财政紧张的国家会周期性地没收它们。没收本身是财政压力的信号。
+    signals: [宗教机构占有的土地或人口上升, 国家清查或没收宗教财产]
+    indicators: [D1.tax_base_erosion, D5.public_to_private]
+    cases:
+      - 北魏太武帝（446）、北周武帝（574）、唐武宗会昌（845）、后周世宗（955）
+      - 英格兰亨利八世解散修道院（1536–1541）
+      - 1789年法国国有化教会财产
+    counter: 没收有时出于教义或政治而非财政动机，需逐案核对。
+    confidence: high
+
+  - id: RL-04
+    source: religion
+    type: mechanism
+    name: 普世主义战争 → 主权共存
+    locus: 1555年奥格斯堡和约；1648年威斯特伐利亚和约
+    quote: null
+    statement: 当两种普世主张都无法消灭对方时，冲突以「各自管理自己领土、互不干涉」的主权安排收场。普世主张的退却往往发生在双方都耗尽之后。
+    signals: [意识形态对抗双方都无法取得决定性胜利, 出现互不干涉的默契或条约]
+    indicators: [D6.crisis_instability]
+    cases:
+      - 三十年战争 → 威斯特伐利亚体系
+      - 冷战中的「和平共处」与势力范围默契
+    counter: 威斯特伐利亚神话被部分学者批评为后人的建构。
+    confidence: medium
+
+  - id: RL-05
+    source: religion
+    type: mechanism
+    name: 世俗宗教与去神圣化冲击
+    locus: Voegelin 1938, Die politischen Religionen；Aron 1944
+    quote: null
+    statement: 现代意识形态可以承担宗教功能（经典、先知、终极目标）。当其最高权威被内部人公开否定（去神圣化），合法性冲击会在体系内外同时扩散。
+    signals: [最高意识形态权威被官方否定或重评, 信徒群体的大规模幻灭]
+    indicators: [D3.legitimacy]
+    cases:
+      - 1956年苏共二十大秘密报告 → 波匈事件与社会主义阵营分裂
+    counter: 「意识形态即宗教」是类比，不同意识形态的宗教性差异很大。
+    confidence: medium
+
+  - id: RL-06
+    source: religion
+    type: mechanism
+    name: 教权与政权：制衡还是从属
+    locus: 叙任权之争（1075–1122）；Berman 1983, Law and Revolution
+    quote: null
+    statement: 组织化且独立的宗教权威能约束统治者，也能与之竞争；从属于国家的宗教不能约束统治者，不满便流向体制外的异端教派。
+    signals: [宗教组织的独立程度, 异端或秘密教派的活跃度]
+    indicators: [D3.legitimacy, D3.counter_networks]
+    cases:
+      - 中世纪欧洲教皇与皇帝的长期竞争
+      - 中国僧官制度下秘密宗教的反复兴起
+    counter: 这一对比带有欧洲中心色彩，伊斯兰与东正教世界的情况各不相同。
+    confidence: low
+
+  # =========================================================== 科技史
+  - id: TC-01
+    source: technology
+    type: method
+    name: 放大器还是约束改写者
+    locus: 本框架核心立场
+    quote: null
+    statement: 对任何新技术先分类：它放大既有机制（监控、动员、宣传的效率），还是改写了约束（核武器之于大国战争、化石能源之于马尔萨斯约束）？前者不改变历史语法，后者改变参数。
+    signals: []
+    indicators: [D7.tech_gap]
+    cases:
+      - 核武器：改写；互联网：先放大挑战者，再放大国家
+    counter: null
+    confidence: high
+
+  - id: TC-02
+    source: technology
+    type: mechanism
+    name: 通用技术的生产率滞后
+    locus: David 1990, The Dynamo and the Computer；Bresnahan & Trajtenberg 1995
+    quote: null
+    statement: 通用技术从发明到在生产率统计中显现通常需要数十年，因为需要配套的组织、技能与基础设施重构。短期看到的是投资与期待，长期才是产出。
+    signals: [技术投资激增但生产率统计无变化, 组织形式尚未围绕新技术重构]
+    indicators: [D7.tech_gap]
+    cases:
+      - 电力：1880年代发明，1920年代工厂生产率才明显上升
+      - 计算机：1987年索洛「生产率悖论」
+    counter: 滞后时长因技术与制度环境而异，不能套成固定年数。
+    confidence: high
+
+  - id: TC-03
+    source: technology
+    type: mechanism
+    name: 扩散胜于发明
+    locus: Ding 2024, Technology and the Rise of Great Powers
+    quote: null
+    statement: 大国兴起更取决于把通用技术广泛扩散到整个经济的能力（工程师队伍、标准、基础设施），而非垄断前沿发明。
+    signals: [中等技能工程人员规模, 新技术在中小企业中的采用率]
+    indicators: [D7.tech_gap, D6.relative_power]
+    cases:
+      - 第二次工业革命中美国的扩散优势
+    counter: 在少数「卡脖子」环节，前沿垄断仍有决定性作用。
+    confidence: medium
+
+  - id: TC-04
+    source: technology
+    type: mechanism
+    name: 技术革命伴随金融泡沫
+    locus: Perez 2002, Technological Revolutions and Financial Capital
+    quote: null
+    statement: 每次技术革命的安装期都会吸引投机资本形成泡沫，泡沫破裂后才进入广泛部署的黄金期。泡沫是技术革命的常态，不是例外。
+    signals: [单一技术主题的资产估值与资本开支急升, 信用向该主题集中]
+    indicators: [D1.debt_service, D5.capital_flight]
+    cases:
+      - 1840年代英国铁路狂热
+      - 1929年电力、汽车与无线电；2000年互联网泡沫
+    counter: 阶段划分在事中很难判断；泡沫破裂的时间无法由此预测。
+    confidence: medium
+
+  - id: TC-05
+    source: technology
+    type: mechanism
+    name: 精英为保租金而阻挡技术
+    locus: Acemoglu & Robinson 2012, Why Nations Fail；Mokyr 1990, The Lever of Riches
+    quote: 天朝物产丰盈，无所不有，原不藉外夷货物以通有无。（乾隆《敕谕英吉利国王书》，1793）
+    statement: 当新技术威胁既得利益者的租金或控制力时，精英倾向于阻挡它；代价是技术代差在数十年中累积，并在对抗中一次性显现。
+    signals: [对新技术或对外交流的限制, 既得利益集团对技术政策的否决]
+    indicators: [D7.tech_gap, D3.office_selling]
+    cases:
+      - 1793年马戛尔尼使团被拒 → 1840年鸦片战争
+      - 奥匈帝国弗朗茨一世对铁路的抵制
+    counter: 「拒绝技术」的叙事常被简化，清廷在若干领域也有引进。
+    confidence: medium
+
+  - id: TC-06
+    source: technology
+    type: mechanism
+    name: 军事革命催生财政国家
+    locus: Parker 1988, The Military Revolution；Brewer 1989, The Sinews of Power
+    quote: null
+    statement: 火药武器与新式要塞大幅提高了战争成本，能够大规模征税与借贷的国家胜出，于是战争推动了现代财政-军事国家的形成。
+    signals: [单场战争成本相对财政收入的上升, 国家借贷能力的差异]
+    indicators: [D2.military_burden, D1.debt_service]
+    cases:
+      - 17–18世纪英国：议会征税加国债支撑对法战争
+    counter: 「军事革命」的时间与范围在学界有争议。
+    confidence: medium
+
+  - id: TC-07
+    source: technology
+    type: mechanism
+    name: 通信技术先乱后控
+    locus: Eisenstein 1979, The Printing Press as an Agent of Change
+    quote: null
+    statement: 新的通信技术首先降低挑战者的协调成本，带来一段不稳定窗口；随后国家学会利用和控制它，窗口关闭。
+    signals: [新传播渠道上非官方叙事快速扩散, 国家对新渠道的管控能力滞后]
+    indicators: [D3.counter_networks, D3.information]
+    cases:
+      - 印刷术与宗教改革
+      - 1930年代广播与群众政治
+      - 2011年社交媒体与阿拉伯之春，其后的数字管控
+    counter: 因果方向有争议：通信技术常是放大器而非起因。
+    confidence: medium
+
+  - id: TC-08
+    source: technology
+    type: mechanism
+    name: 能源转型以数十年计
+    locus: Smil 2017, Energy and Civilization
+    quote: null
+    statement: 主导能源的更替通常需要数十年；短期的政策与技术突破改变的是斜率，而非一夜之间的结构。
+    signals: [新能源在一次能源中的份额变化速度]
+    indicators: [D7.carrying_capacity]
+    cases:
+      - 煤取代生物质、石油取代煤的历史过程
+    counter: 电力部门内部的替代可以快于整体能源结构。
+    confidence: high

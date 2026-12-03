@@ -65,8 +65,38 @@
 
 - Ray Dalio, *Principles for Dealing with the Changing World Order* (2021)：八项实力指标与长期债务周期。可借鉴其指标选择，但其历史论断未经同行评审。
 
-## 六、待核对清单
+## 六、典籍蒸馏所用的研究（机制卡来源）
+
+| 来源 | 机制卡 |
+|---|---|
+| 睡虎地秦简《秦律十八种·徭律》 | SJ-04（误期处罚的争议） |
+| Stephen Van Evera, "The Cult of the Offensive and the Origins of the First World War", *International Security* (1984) | WW-01 |
+| Thomas Christensen & Jack Snyder, "Chain Gangs and Passed Bucks", *International Organization* (1990) | WW-01 |
+| Christopher Clark, *The Sleepwalkers* (2012) | WW-01 |
+| Norman Angell, *The Great Illusion* (1910) | WW-02 |
+| Dale Copeland, *Economic Interdependence and War* (2015) | WW-02 |
+| Michael Barnhart, *Japan Prepares for Total War* (1987) | WW-03 |
+| Mark Harrison (ed.), *The Economics of World War II* (1998) | WW-04 |
+| Adam Tooze, *The Wages of Destruction* (2006) | WW-04 |
+| John Maynard Keynes, *The Economic Consequences of the Peace* (1919) | WW-05 |
+| Henry Kissinger, *A World Restored* (1957) | WW-06 |
+| Barry Eichengreen, *Golden Fetters* (1992) | WW-07 |
+| Norman Cohn, *The Pursuit of the Millennium* (1957) | RL-02 |
+| Eric Voegelin, *Die politischen Religionen* (1938)；Raymond Aron, "L'avenir des religions séculières" (1944) | RL-05 |
+| Harold Berman, *Law and Revolution* (1983) | RL-06 |
+| Paul David, "The Dynamo and the Computer", *AER Papers & Proceedings* (1990) | TC-02 |
+| Timothy Bresnahan & Manuel Trajtenberg, "General Purpose Technologies: 'Engines of Growth'?", *Journal of Econometrics* (1995) | TC-02 |
+| Jeffrey Ding, *Technology and the Rise of Great Powers* (2024) | TC-03 |
+| Carlota Perez, *Technological Revolutions and Financial Capital* (2002) | TC-04 |
+| Daron Acemoglu & James Robinson, *Why Nations Fail* (2012) | TC-05 |
+| Joel Mokyr, *The Lever of Riches* (1990) | TC-05 |
+| Geoffrey Parker, *The Military Revolution* (1988)；John Brewer, *The Sinews of Power* (1989) | TC-06 |
+| Elizabeth Eisenstein, *The Printing Press as an Agent of Change* (1979) | TC-07 |
+
+## 七、待核对清单
 
 - [ ] Turchin (2013, 2016) 中 MMP、EMP、SFD 各分量的精确操作化 → 更新 `hcs/sdt.py`
 - [ ] 种子案例中标注"待核对"的数字（辽饷总额、宗室禄米、元代赐田规模等）
+- [ ] SJ-04：睡虎地秦简《徭律》误期条文与陈胜「失期，法皆斩」的关系
+- [ ] 机制卡中其余标注「有争议」的条目
 - [ ] Keightley 与裘锡圭关于卜辞"命辞"性质的讨论 → 更新 `functional-equivalence.md`

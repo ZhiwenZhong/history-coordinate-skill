@@ -79,7 +79,7 @@ def test_bad_tier_rejected(tmp_path):
 # --------------------------------------------------------------------------- registry & cases
 def test_registry_shape():
     reg = indicators.load(ROOT / "framework" / "indicators.yaml")
-    assert len(reg.indicators) == 27
+    assert len(reg.indicators) == 30
     assert set(reg.by_dim()) == {f"D{i}" for i in range(1, 8)}
 
 
@@ -151,3 +151,38 @@ def test_psi_baseline_and_scaling(tmp_path):
     assert res[0]["PSI"] == pytest.approx(1.0)
     assert res[1]["MMP"] == pytest.approx(2.0) and res[1]["SFD"] == pytest.approx(2.0)
     assert res[1]["PSI"] == pytest.approx(4.0)
+
+
+# --------------------------------------------------------------------------- canon (mechanism cards)
+from hcs import mechanisms  # noqa: E402
+
+
+def _canon():
+    reg = indicators.load(ROOT / "framework" / "indicators.yaml")
+    return mechanisms.load(ROOT / "framework" / "mechanisms.yaml", reg=reg), reg
+
+
+def test_canon_loads_and_references_valid_indicators():
+    canon, reg = _canon()
+    assert set(canon.sources) == {"shiji", "zztj", "world_wars", "religion", "technology"}
+    assert len(canon.mechanisms) >= 35
+    for m in canon.mechanisms.values():
+        assert all(i in reg.indicators for i in m.indicators)
+        if m.type == "mechanism":
+            assert m.indicators, f"{m.id} has no indicator mapping"
+            assert m.counter, f"{m.id} lacks a boundary / counter-example"
+
+
+def test_triggered_mechanisms_for_seed_case():
+    canon, _ = _canon()
+    ming = cases.load_case(ROOT / "cases" / "ming-late-1630.yaml")
+    ids = {m.id for m, _ in mechanisms.triggered(ming, canon)}
+    assert {"SJ-04", "RL-02"} <= ids
+
+
+def test_canon_docs_in_sync(tmp_path):
+    canon, reg = _canon()
+    for p in mechanisms.export_markdown(canon, tmp_path, reg):
+        committed = ROOT / "framework" / "canon" / p.name
+        assert committed.read_text(encoding="utf-8") == p.read_text(encoding="utf-8"), \
+            f"{p.name} 过期：运行 hcs mechanisms --export-md framework/canon"

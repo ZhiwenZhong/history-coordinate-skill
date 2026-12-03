@@ -62,10 +62,10 @@
 |---|---|---|
 | D1 财政汲取与货币信用 | 5 | Tilly；Reinhart & Rogoff；黄仁宇 |
 | D2 暴力垄断 | 3 | Weber；Tilly；Kennedy |
-| D3 精英循环与合法性 | 5 | Turchin；Pareto；Weber |
+| D3 精英循环与合法性 | 7 | Turchin；Pareto；Weber；司马光 |
 | D4 民生与人口 | 5 | Goldstone；Turchin（MMP）；Parker |
 | D5 内部人避险 | 3 | 显示性偏好；Hirschman（exit/voice） |
-| D6 外部均势 | 3 | Kissinger；Kennedy；COW-CINC |
+| D6 外部均势 | 4 | Kissinger；Kennedy；COW-CINC；Van Evera |
 | D7 能源-技术底座 | 3 | Tainter；Pomeranz；Smil |
 
-完整定义见 `indicators.yaml`。一个问题通常只涉及 2–3 个维度；不要为了"全面"而把七维都填满。
+完整定义见 `indicators.yaml`；每个指标对应的典籍机制卡见 `canon/README.md`。一个问题通常只涉及 2–3 个维度；不要为了"全面"而把七维都填满。

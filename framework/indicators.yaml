@@ -148,6 +148,24 @@ indicators:
     data_sources: [Edelman Trust Barometer, World Values Survey, 正史五行志]
     anchors: {0: 广泛认同, 1: 局部怀疑, 2: 精英层公开怀疑, 3: 官方叙事被普遍视为空洞}
 
+  - id: D3.information
+    dim: D3
+    name: 信息通道失真
+    mechanism: 决策者获得的信息被单一渠道或考核指标过滤，坏消息被系统性压制，纠错能力下降（「兼听则明，偏信则暗」；古德哈特定律）。
+    premodern_proxy: 言官、谏官是否受惩；奏报与实情的背离（报喜不报忧）
+    modern_proxy: 新闻自由指数；官方统计与独立估计的差距；吹哨人遭遇
+    data_sources: [正史, RSF 新闻自由指数, V-Dem, 独立统计估计]
+    anchors: {0: 多渠道且可纠错, 1: 局部过滤, 2: 坏消息系统性被压制, 3: 决策层与现实脱节}
+
+  - id: D3.counter_networks
+    dim: D3
+    name: 替代性组织网络
+    mechanism: 不满要变成行动，需要跨地域的组织与共同语言。体制外的宗教、教派、会党或意识形态网络是把流民变成军队的桥梁。
+    premodern_proxy: 秘密宗教、教派、会党的扩散范围（太平道、白莲教、拜上帝会）
+    modern_proxy: 能够跨地域协调大规模行动的非国家网络（宗教运动、政治运动、线上组织）
+    data_sources: [正史, 地方志, 社会运动数据库（如 Mass Mobilization Project）]
+    anchors: {0: 无或已被吸纳, 1: 局部存在, 2: 跨省扩散, 3: 已具备军事化组织}
+
   # ---------------- D4 民生与人口 ----------------
   - id: D4.real_wage
     dim: D4
@@ -249,6 +267,15 @@ indicators:
     modern_proxy: 同时进行的军事、经济、科技对抗方向
     data_sources: [正史, UCDP 冲突数据]
     anchors: {0: 单线或无, 1: 单线高强度, 2: 双线, 3: 双线以上且互相牵制}
+
+  - id: D6.crisis_instability
+    dim: D6
+    name: 危机稳定性 / 升级自动化
+    mechanism: 盟约连锁、动员时间表、预警即反应等机制压缩决策时间，使局部危机自动升级；对关键资源准入的悲观预期也会把相互依存变成开战理由。
+    premodern_proxy: 联盟的自动参战义务；边境冲突的升级速度
+    modern_proxy: 核与常规力量的预警-反应时间；联盟条约的自动条款；出口管制与禁运的升级
+    data_sources: [Van Evera 1984, Christensen & Snyder 1990, Copeland 2015, SIPRI]
+    anchors: {0: 决策时间充裕且有危机沟通渠道, 1: 存在连锁义务, 2: 升级机制自动化或资源准入受威胁, 3: 双方都相信先动手有利}
 
   # ---------------- D7 能源-技术底座 ----------------
   - id: D7.carrying_capacity
