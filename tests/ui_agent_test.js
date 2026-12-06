@@ -191,7 +191,7 @@ async function main() {
        chunk({ tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "score_case", arguments: '{"case_' }, extra_content: sig }] }),
        chunk({ tool_calls: [{ index: 0, function: { arguments: 'id":"ming-late-1630"}' } }] }, "tool_calls"),
        { choices: [], usage: { prompt_tokens: 7000, completion_tokens: 40 } }, "data: [DONE]"],
-      [chunk({ content: "**危机**相位。" }), chunk({ content: "见 [ZT-04]。" }, "stop"), { choices: [], usage: { prompt_tokens: 8000, completion_tokens: 60 } }]
+      [{ ...chunk({ content: "**危机**相位。" }), usage: { prompt_tokens: 8000, completion_tokens: 5 } }, { ...chunk({ content: "见 [ZT-04]。" }, "stop"), usage: { prompt_tokens: 8000, completion_tokens: 60 } }]
     ]);
     const seen = [];
     const r = await A.runRelay({ ...rbase, fetch: f, history, onText: t => seen.push(t) });
@@ -243,7 +243,28 @@ async function main() {
     assert.strictEqual(r.text, "ok");
     assert.strictEqual(f.calls[0].body.reasoning_effort, "xhigh");
     assert(!("reasoning_effort" in f.calls[1].body));
-    await assert.rejects(A.runRelay({ ...rbase, fetch: fakeFetch([[{ error: { message: "overloaded", code: 503 } }]]), history: [user] }), e => e.relay && /overloaded/.test(e.message));
+    await assert.rejects(A.runRelay({ ...rbase, fetch: fakeFetch([[{ error: { message: "overloaded", code: 503 } }]]), history: [user], retryDelays: [] }), e => e.relay && /overloaded/.test(e.message));
+    await assert.rejects(A.runRelay({ ...rbase, fetch: fakeFetch([[{ error: { message: "quota", code: 429 } }]]), history: [user] }), e => e.relay && /quota/.test(e.message), "in-stream errors throw");
+  }
+
+  // 12b. an overloaded model (503) is retried after a pause; after the last retry the error goes to the caller
+  {
+    const busy = { status: 503, body: [{ error: { code: 503, message: "This model is currently experiencing high demand.", status: "UNAVAILABLE" } }] };
+    const retries = [];
+    let r = await A.runRelay({ ...rbase, fetch: fakeFetch([busy, busy, [chunk({ content: "ok" }, "stop")]]), history: [user], retryDelays: [1, 1], onRetry: n => retries.push(n) });
+    assert.strictEqual(r.text, "ok");
+    assert.deepStrictEqual(retries, [1, 2]);
+    await assert.rejects(A.runRelay({ ...rbase, fetch: fakeFetch([busy, busy, busy]), history: [user], retryDelays: [1, 1] }), e => e.status === 503);
+    const f = fakeFetch([{ status: 400, body: { error: { message: "bad" } } }, { status: 400, body: { error: { message: "bad" } } }]);
+    await assert.rejects(A.runRelay({ ...rbase, fetch: f, history: [user], retryDelays: [1, 1] }), e => e.status === 400);
+    assert.strictEqual(f.calls.length, 2, "a bad request is not retried as overload (only once, without effort)");
+    // tool calls without an index field (as Gemini sends them) are separate calls
+    r = await A.runRelay({ ...rbase, history: [user], fetch: fakeFetch([
+      [chunk({ tool_calls: [{ id: "x1", type: "function", function: { name: "list_cases", arguments: "{}" }, extra_content: { google: { thought_signature: "S" } } }] }),
+       chunk({ tool_calls: [{ id: "x2", type: "function", function: { name: "get_case", arguments: '{"id":"qing-1860"}' } }] }, "tool_calls")],
+      [chunk({ content: "done" }, "stop")]]) });
+    assert.deepStrictEqual(r.messages[1].tool_calls.map(c => c.id), ["x1", "x2"]);
+    assert.deepStrictEqual(r.messages.slice(2, 4).map(m => m.tool_call_id), ["x1", "x2"]);
   }
 
   // 13. abort stops the loop with an AbortError; an empty or filtered answer leaves the history alone;

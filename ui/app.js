@@ -197,8 +197,8 @@ function relayNote(e) {
                  : { err: true, text: "免费额度暂时用完了（所有访问者共享，按分钟和按天计算）。请稍后再试，或在「设置」中填入自己的 Anthropic API key。" };
   }
   if (st === 403) return { err: true, text: "免费服务不接受来自这个网址的请求（中继的 ALLOWED_ORIGINS 里没有本站）。" };
-  if (st === 503) return { err: true, text: "免费模型暂未配置：" + e.message };
-  if (st >= 500) return { err: true, text: `免费模型服务暂时不可用（${st}），请稍后再试。` };
+  if (st === 503 && /not set up/i.test(e.message || "")) return { err: true, text: "免费模型暂未配置：" + e.message };
+  if (st >= 500 || /UNAVAILABLE|overloaded|high demand/i.test(all)) return { err: true, text: "Google 的免费模型现在太忙（访问高峰，通常很快恢复）。请过一两分钟再问，或在「设置」中改用自己的 API key。" };
   return { err: true, text: "免费模式出错：" + (e.message || st) };
 }
 
@@ -249,7 +249,8 @@ async function ask(q) {
       text = r.text || text; note = r.note;
     } else if (isFree) {
       const m = freeModels.find(x => x.id === state.fmodel);
-      const r = await A.runRelay({ url: relay + "/chat", model: m.id, effort: A.FREE_EFFORT[state.tier], system, history: [...state.fapi, user], tools, onText, signal: ctrl.signal });
+      const r = await A.runRelay({ url: relay + "/chat", model: m.id, effort: A.FREE_EFFORT[state.tier], system, history: [...state.fapi, user], tools, onText, signal: ctrl.signal,
+        onRetry: n => hooks.log(`${m.name} 繁忙，稍等后第 ${n} 次重试…`) });
       text = r.text || text; note = r.note;
       if (r.messages) state.fapi = r.messages;
       const u = r.usage;

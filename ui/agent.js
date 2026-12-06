@@ -239,13 +239,19 @@ ${d.skill}`;
     if (ev) yield ev;
   }
   const badRequest = e => e && (e.status === 400 || /reasoning|effort|thinking/i.test(String(e.message || "")));
+  // Overloaded or briefly unavailable (common on free tiers): worth retrying after a pause.
+  const transient = e => e && e.relay && (e.status === 500 || e.status === 502 || e.status === 503 || e.status === 504 || /UNAVAILABLE|overloaded|high demand/i.test(`${e.code || ""} ${e.message || ""}`));
+  const pause = (ms, signal) => new Promise((res, rej) => {
+    const t = setTimeout(res, ms);
+    if (signal) signal.addEventListener("abort", () => { clearTimeout(t); rej(Object.assign(new Error("已停止"), { name: "AbortError" })); }, { once: true });
+  });
   function addUsage(u, x) {
     if (!x || typeof x !== "object" || Array.isArray(x)) return;
     u.input += x.prompt_tokens || x.input_tokens || 0;
     u.output += x.completion_tokens || x.output_tokens || 0;
   }
 
-  async function runRelay({ url, fetch: f, model = FREE_MODEL, effort, system, history, tools: ts, onText, signal, maxTokens = 32000, maxRounds = 12 }) {
+  async function runRelay({ url, fetch: f, model = FREE_MODEL, effort, system, history, tools: ts, onText, signal, onRetry = () => {}, retryDelays = [3000, 8000], maxTokens = 32000, maxRounds = 12 }) {
     f = f || fetch.bind(globalThis);
     const defs = ts.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: plainSchema(t.input_schema) } }));
     const byName = Object.fromEntries(ts.map(t => [t.name, t]));
@@ -255,19 +261,20 @@ ${d.skill}`;
     let text = "", useEffort = !!effort;
 
     // One request: streams text into `text`; returns what the model said, the tool calls and any other fields of
-    // the assistant message (such as reasoning_content), and the finish reason.
-    async function turn() {
+    // the assistant message (such as reasoning_content), and the finish reason. A request that fails before
+    // anything arrives is retried after a pause when the model is overloaded.
+    async function turn(attempt = 0) {
       const body = { model, messages: [{ role: "system", content: system }, ...messages], tools: defs, max_tokens: maxTokens };
       if (useEffort) body.reasoning_effort = effort;
       const before = text;
-      let said = "", calls = [], extra = {}, finish = null, emitted = false;
+      let said = "", calls = [], extra = {}, finish = null, emitted = false, used = null;
       try {
         const res = await f(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
         if (!res.ok) throw await httpError(res);
         for await (const ev of events(res)) {
           stop();
           if (ev.error) throw relayError(ev);
-          if (ev.usage) addUsage(usage, ev.usage);
+          if (ev.usage) used = ev.usage; // a running total, repeated on many events: keep the last
           const ch = ev.choices && ev.choices[0];
           if (!ch) continue;
           for (const [k, v] of Object.entries(ch.delta || {})) {
@@ -289,10 +296,16 @@ ${d.skill}`;
         }
       } catch (e) {
         stop();
-        if (useEffort && !emitted && badRequest(e)) { useEffort = false; text = before; return turn(); }
+        if (useEffort && !emitted && badRequest(e)) { useEffort = false; text = before; return turn(attempt); }
+        if (!emitted && transient(e) && attempt < retryDelays.length) {
+          text = before; onRetry(attempt + 1, e);
+          await pause(retryDelays[attempt], signal);
+          return turn(attempt + 1);
+        }
         throw e;
       }
       stop();
+      addUsage(usage, used);
       return { said, calls: calls.filter(Boolean), extra, finish };
     }
 
