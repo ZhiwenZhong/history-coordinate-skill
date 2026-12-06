@@ -25,7 +25,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);o
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--red);outline-offset:2px}
-.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100%}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:minmax(0,1fr);height:100%}
+.app>*{min-height:0} /* one row exactly the window's height: the chat log and the panel scroll inside it */
 .chat{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%}
 header{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:20px max(4vw,16px) 14px;border-bottom:1px solid var(--rule)}
 h1{font:700 clamp(30px,4vw,40px)/1.05 var(--serif);letter-spacing:-.02em;margin:0}
@@ -145,6 +146,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 #keyform legend{font-size:14px;font-weight:500;padding:0;margin:0 0 2px}
 #keyform .opt{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:8px 0;padding:10px 12px;border:1.5px solid var(--rule);border-radius:6px;cursor:pointer}
 #keyform .opt:has(input:checked){border-color:var(--red)}
+#keyform .opt:has(input:disabled){opacity:.55;cursor:not-allowed}
 #keyform .opt input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--red)}
 #keyform .opt span{font-size:14px;line-height:1.55}
 #keyform [hidden]{display:none}
@@ -218,15 +220,14 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 <dialog id="dlg" aria-labelledby="dlgt">
   <form id="keyform">
     <h2 id="dlgt">设置</h2>
-    <p>这个网站没有服务器，也不收费。选择怎样调用 Claude：</p>
+    <p>这个网站不收费。选择由哪个模型回答：</p>
     <fieldset>
       <legend>调用方式</legend>
-      <label class="opt"><input type="radio" name="prov" value="puter"><span><b>免费</b>：通过 <a href="https://puter.com" target="_blank" rel="noopener noreferrer">Puter</a> 登录（会自动创建临时账号，也可用自己的账号），用量计入你的 Puter 免费额度，不需要 API key。</span></label>
-      <label class="opt"><input type="radio" name="prov" value="key"><span><b>自己的 Anthropic API key</b>：key 只保存在你的浏览器里，只发送给 <code>api.anthropic.com</code>，费用计入你自己的 Anthropic 账户。</span></label>
+      <label class="opt"><input type="radio" name="prov" value="free"><span><b>免费</b><span id="freeoff" hidden>（暂不可用）</span>：Google 的 Gemini 4 Hydrogen，不需要登录或 API key。所有访问者共享每日免费额度。按 Google 免费层条款，问题可能被 Google 用于改进其产品，请不要输入隐私信息。</span></label>
+      <label class="opt"><input type="radio" name="prov" value="key"><span><b>自己的 Anthropic API key</b>：使用 Claude。key 只保存在你的浏览器里，只发送给 <code>api.anthropic.com</code>，费用计入你自己的 Anthropic 账户。</span></label>
     </fieldset>
     <label for="model">模型</label>
     <select id="model"></select>
-    <p class="fine" id="pfine">Haiku 最省额度；Sonnet、Opus 更强，但消耗快得多。Puter 是第三方服务：你的问题经由 puter.com 发送给模型。</p>
     <div id="keybox">
       <label for="apikey">API key</label>
       <input id="apikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">

@@ -84,26 +84,44 @@ hcs psi data/examples/psi_SYNTHETIC.csv --baseline 1960   # 结构-人口政治�
 
 ### 网页界面
 
-**公开网站**：https://zhiwenzhong.github.io/history-coordinate-skill/ ——任何人都可以直接提问。网站没有服务器，站长不付费，访问者有两种方式：
+**公开网站**：https://zhiwenzhong.github.io/history-coordinate-skill/ ——任何人都可以直接提问，站长和访问者都不付费：
 
-- **免费（默认）**：通过 [Puter](https://puter.com) 调用 Claude。第一次提问时弹出 Puter 登录窗口，会自动创建临时账号（也可以用自己的账号），用量计入访问者自己的 Puter 免费额度，不需要 API key。默认 Claude Haiku 5.5（最省额度），可换 Sonnet 5.5 / Opus 5.5。Puter 是第三方服务，问题经由 puter.com 发送给模型。
-- **自己的 Anthropic API key**：在「设置」中填入 [API key](https://console.anthropic.com/settings/keys)，key 只存在浏览器里，只发送给 `api.anthropic.com`，费用计入访问者自己的账户。默认 Claude Opus 5.5。
+- **免费（默认）**：由 Google 的 Gemini 4 Hydrogen 回答，访问者不需要登录或 API key。请求经过一个小中继（`relay/`，Cloudflare Worker），中继保管站长的 Gemini 免费层 key，并把请求转给 Google。所有访问者共享每日免费额度，用完后页面会提示改用自己的 key。按 Google 免费层条款，问题可能被 Google 用于改进其产品，页面上有提示。
+- **自己的 Anthropic API key**：在「设置」中填入 [API key](https://console.anthropic.com/settings/keys)，由 Claude 回答（默认 Opus 5.5）。key 只存在浏览器里，只发送给 `api.anthropic.com`，费用计入访问者自己的账户。
 
-「快速 / 标准 / 深入」对应 effort low / medium / high（免费模式下作为 Puter 的 `reasoning_effort` 传入，被拒绝时自动不带它重试）。
+「快速 / 标准 / 深入」对应 effort low / medium / high（免费模式下为 low / medium / xhigh；若被拒绝，自动不带该参数重试）。
 
-页面把 `SKILL.md` 作为系统提示，并把 `hcs` 的查询、评分、类比移植为 Claude 可调用的工具；右侧面板实时显示维度压力、相似案例与被触发的机制卡。
+页面把 `SKILL.md` 作为系统提示，并把 `hcs` 的查询、评分、类比移植为模型可调用的工具；右侧面板实时显示维度压力、相似案例与被触发的机制卡。
 
 | 文件 | 作用 |
 |---|---|
-| `ui/index.html`、`ui/app.js` | 页面与界面逻辑；免费模式才载入 Puter.js（`https://js.puter.com/v2/`） |
-| `ui/agent.js` | 系统提示、工具定义、三种运行方式（claude.ai 的 `sample`；Puter；官方 SDK + 访问者的 key） |
+| `ui/index.html`、`ui/app.js` | 页面与界面逻辑 |
+| `ui/agent.js` | 系统提示、工具定义、三种运行方式（claude.ai 的 `sample`；免费中继；官方 SDK + 访问者的 key） |
 | `ui/hcs.js` | 评分、相位、类比逻辑，与 Python 结果一致（`tests/test_ui.py` 校验） |
 | `ui/data.json` | 由 `ui/build.py` 从 `SKILL.md`、`framework/`、`cases/` 生成 |
+| `ui/config.json` | 免费模式中继的地址（`relay`）；留空则只有「自己的 key」一种方式 |
+| `relay/worker.js`、`relay/wrangler.toml` | 免费模式的中继（Cloudflare Worker） |
 | `ui/vendor/anthropic-sdk-1.12.0.mjs` | 官方 `@anthropic-ai/sdk` 1.12.0 的浏览器打包（构建方法见 `ui/build.py`） |
 
-- 修改 `SKILL.md`、`framework/` 或 `cases/` 后运行 `.venv/bin/python ui/build.py`；推送到 `main` 后，GitHub Actions（`.github/workflows/pages.yml`）会跑测试并重新部署网站。
-- 公开网站的 `index.html` 带内容安全策略：脚本只来自本站、cdnjs（带完整性校验）和 `js.puter.com`，网络请求只能发往本站、`api.anthropic.com` 和 Puter（`api.puter.com`、`puter.com`）。Puter.js 不提供固定版本，无法加完整性校验，所以只在免费模式下载入。
+- 修改 `SKILL.md`、`framework/`、`cases/` 后运行 `.venv/bin/python ui/build.py`；推送到 `main` 后，GitHub Actions（`.github/workflows/pages.yml`）会跑测试并重新部署网站。
+- 公开网站的 `index.html` 带内容安全策略：脚本只来自本站和 cdnjs（带完整性校验），网络请求只能发往本站、`api.anthropic.com` 和 `ui/config.json` 里的中继。
 - 本地预览：`.venv/bin/python ui/build.py --site _site && python3 -m http.server -d _site 8000`，打开 http://localhost:8000 。
+
+#### 免费模式的中继（一次性设置，约 10 分钟，免费）
+
+1. **Gemini key**：用 Google 账号登录 [Google AI Studio](https://aistudio.google.com/apikey)，创建 API key。**不要给这个项目开通结算（billing）**：免费层永远不会收费，中继被滥用最多只是用完当天的免费额度。
+2. **部署中继**（需要 Node.js；第一步会在浏览器里登录或注册免费的 Cloudflare 账户）：
+
+   ```bash
+   cd relay
+   npx wrangler login
+   npx wrangler deploy                      # 输出中继地址：https://hcs-relay.<你的子域>.workers.dev
+   npx wrangler secret put GEMINI_API_KEY   # 按提示粘贴第 1 步的 key（不会写进任何文件）
+   ```
+
+3. 把中继地址填进 `ui/config.json` 的 `relay`，提交并推送。打开 `https://hcs-relay.<你的子域>.workers.dev/models`，能看到 Gemini 4 Hydrogen 即说明 key 已生效。
+
+中继只接受 `relay/wrangler.toml` 中 `ALLOWED_ORIGINS` 列出的网址（本站和本地预览），并固定模型与输出上限。要增加别的免费模型，在 `relay/worker.js` 的 `MODELS` 里加一项，并先确认该服务的免费条款允许公开网站使用（例如 NVIDIA 的免费 API 只限原型开发）。
 
 修改 `framework/mechanisms.yaml` 后运行 `hcs mechanisms --export-md framework/canon` 重新生成可读文档。
 

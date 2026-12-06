@@ -81,15 +81,27 @@ def build() -> dict:
     }
 
 
-SITE_FILES = ["index.html", "app.js", "agent.js", "hcs.js", "data.json", "vendor"]
+SITE_FILES = ["index.html", "app.js", "agent.js", "hcs.js", "data.json", "config.json", "vendor"]
 
-# The public site may talk only to itself, api.anthropic.com (visitors' own keys) and Puter (free mode:
-# js.puter.com serves Puter.js, which app.js loads only when free mode is used; api.puter.com answers;
-# puter.com hosts the sign-in). (Not added to ui/index.html itself: inside claude.ai the host sets its own policy.)
-CSP = ("default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com https://js.puter.com; "
-       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
-       "connect-src 'self' https://api.anthropic.com https://api.puter.com https://puter.com; "
-       "frame-src https://puter.com; img-src 'self' data:; base-uri 'none'; form-action 'none'")
+
+def relay_origin() -> str:
+    """The free-mode relay named in ui/config.json, as an origin ("" when none is set)."""
+    from urllib.parse import urlsplit
+    relay = json.loads((ROOT / "ui" / "config.json").read_text(encoding="utf-8")).get("relay") or ""
+    if not relay:
+        return ""
+    u = urlsplit(relay)
+    assert u.scheme == "https" and u.netloc, f"ui/config.json: relay must be an https URL, got {relay!r}"
+    return f"{u.scheme}://{u.netloc}"
+
+
+def csp(relay: str = "") -> str:
+    """The public site may talk only to itself, api.anthropic.com (visitors' own keys) and the free-mode relay.
+    (Not added to ui/index.html itself: inside claude.ai the host sets its own policy.)"""
+    return ("default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+            f"connect-src 'self' https://api.anthropic.com{' ' + relay if relay else ''}; "
+            "img-src 'self' data:; base-uri 'none'; form-action 'none'")
 
 
 def site(out: Path) -> None:
@@ -104,7 +116,7 @@ def site(out: Path) -> None:
     html = (out / "index.html").read_text(encoding="utf-8")
     marker = '<meta charset="utf-8">'
     assert marker in html
-    html = html.replace(marker, f'{marker}\n<meta http-equiv="Content-Security-Policy" content="{CSP}">', 1)
+    html = html.replace(marker, f'{marker}\n<meta http-equiv="Content-Security-Policy" content="{csp(relay_origin())}">', 1)
     (out / "index.html").write_text(html, encoding="utf-8")
     (out / ".nojekyll").write_text("")
     print(f"✓ site → {out}")

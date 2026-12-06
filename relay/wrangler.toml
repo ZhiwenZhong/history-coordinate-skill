@@ -1,0 +1,10 @@
+# Cloudflare Worker for the web UI's free mode. Setup: see "免费模式的中继" in the README.
+name = "hcs-relay"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Pages allowed to use the relay (comma-separated origins).
+ALLOWED_ORIGINS = "https://zhiwenzhong.github.io,http://localhost:8000,http://127.0.0.1:8000"
+
+# The Gemini API key is a secret, never in this file:  npx wrangler secret put GEMINI_API_KEY

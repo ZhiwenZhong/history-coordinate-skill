@@ -52,14 +52,28 @@ def test_agent_js():
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+def test_relay_js():
+    """The free-mode relay (relay/worker.js), with Google's endpoint faked (tests/relay_test.mjs)."""
+    node = _node()
+    if not node:
+        pytest.skip("no working node")
+    proc = subprocess.run([node, str(ROOT / "tests" / "relay_test.mjs")], capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_csp_allows_the_relay_only():
+    assert "connect-src 'self' https://api.anthropic.com;" in build.csp("")
+    c = build.csp("https://hcs-relay.example.workers.dev")
+    assert "connect-src 'self' https://api.anthropic.com https://hcs-relay.example.workers.dev;" in c
+
+
 def test_site_build(tmp_path):
     import re
     out = tmp_path / "site"
     build.site(out)
     html = (out / "index.html").read_text(encoding="utf-8")
-    assert "connect-src 'self' https://api.anthropic.com https://api.puter.com" in html
-    puter_js = re.search(r'PUTER_JS = "([^"]+)"', (out / "app.js").read_text(encoding="utf-8")).group(1)
-    assert puter_js.startswith("https://js.puter.com/") and "https://js.puter.com" in html.split("script-src", 1)[1].split(";", 1)[0]
+    assert f"connect-src 'self' https://api.anthropic.com{(' ' + build.relay_origin()) if build.relay_origin() else ''};" in html
+    assert json.loads((out / "config.json").read_text(encoding="utf-8")).keys() >= {"relay"}
     assert not re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", html), "inline scripts would be blocked by the CSP"
     for src in re.findall(r'<script src="([^"]+)"', html):
         assert src.startswith("https://cdnjs.cloudflare.com/") or (out / src).is_file(), src

@@ -1,7 +1,7 @@
-/* agent.js — what Claude is told and can do in the web UI, and the three ways of running it:
+/* agent.js — what the model is told and can do in the web UI, and the three ways of running it:
    runSample (inside claude.ai, via the page's `sample` capability),
-   runPuter  (free for the visitor: Claude through Puter.js, on their own Puter account's allowance) and
-   runSDK    (with the visitor's own API key and the official Anthropic SDK). */
+   runRelay  (free mode: Gemini through the site's relay, relay/worker.js, which holds the free-tier key) and
+   runSDK    (with the visitor's own Anthropic API key and the official Anthropic SDK). */
 (function (root) {
   "use strict";
 
@@ -10,13 +10,11 @@
     { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", fallback: true },
     { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", fallback: false } // no server-side fallback on Haiku 5.5
   ];
-  // Free mode. Haiku first: it uses the least of the visitor's Puter allowance.
-  const PUTER_MODELS = [
-    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
-    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
-    { id: "claude-opus-5-5", name: "Claude Opus 5.5" }
-  ];
   const EFFORT = { quick: "low", default: "medium", complex: "high" };
+  // Free mode (the relay lists the models it offers at GET /models). xhigh is the setting Gemini 4 Hydrogen was
+  // benchmarked at; the relay drops values a model does not accept.
+  const FREE_MODEL = "gemini-4-hydrogen";
+  const FREE_EFFORT = { quick: "low", default: "medium", complex: "xhigh" };
   const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
   // ------------------------------------------------------------------ system prompt (deterministic: cacheable)
@@ -185,74 +183,139 @@ ${d.skill}`;
     return { text, messages, usage, served, note: { text: `工具调用达到 ${maxRounds} 轮上限，回答可能不完整。` } };
   }
 
-  // ------------------------------------------------------------------ free: Claude through Puter.js
-  // Puter takes OpenAI-style messages: tools are {type:"function", function:{…}}, an assistant turn that calls
-  // tools carries tool_calls, and each result is a {role:"tool"} message. It streams parts {type:"text", text},
-  // {type:"tool_use", id, name, input} and {type:"error", message}. `history` excludes the system prompt and is
-  // never mutated: on success the extended list is returned, on any error the caller keeps the old one.
-  // `effort` is sent as Puter's reasoning_effort; if Puter rejects it, the round is retried once without it.
-  function puterError(p) {
-    const x = p && typeof p.error === "object" && p.error ? p.error : p;
-    return Object.assign(new Error((x && (x.message || x.msg)) || "Puter 返回了错误"), { code: x && x.code, status: x && x.status, puter: true });
+  // ------------------------------------------------------------------ free: Gemini through the site's relay
+  // The relay (relay/worker.js) holds the free-tier key and forwards to an OpenAI-compatible endpoint, so this
+  // speaks OpenAI chat completions over server-sent events: tools are {type:"function", function:{…}}, an
+  // assistant turn that calls tools carries tool_calls, and each result is a {role:"tool"} message.
+  // Tool calls are echoed back exactly as streamed, every field kept: Gemini attaches a thought signature to them
+  // and rejects a function-calling turn without it. `history` excludes the system prompt and is never mutated: on
+  // success the extended list is returned, on any error the caller keeps the old one. If the endpoint rejects
+  // `effort` (sent as reasoning_effort), the request is retried once without it.
+
+  // Gemini accepts a subset of JSON Schema: drop additionalProperties (scores are described in words, and the
+  // tools check their input themselves).
+  function plainSchema(s) {
+    if (Array.isArray(s)) return s.map(plainSchema);
+    if (!s || typeof s !== "object") return s;
+    const o = {};
+    for (const [k, v] of Object.entries(s)) if (k !== "additionalProperties") o[k] = plainSchema(v);
+    return o;
   }
-  const badRequest = e => e && (e.status === 400 || /bad_request|invalid/i.test(String(e.code || "")) || /reasoning|effort|thinking/i.test(String(e.message || "")));
+  // Streamed pieces of one tool call: function.arguments arrives in fragments; other fields are kept as sent.
+  function mergeDelta(dst, src) {
+    for (const [k, v] of Object.entries(src)) {
+      if (k === "index" || v == null || v === "") continue;
+      if (typeof v === "object" && !Array.isArray(v)) dst[k] = mergeDelta(dst[k] && typeof dst[k] === "object" ? dst[k] : {}, v);
+      else if (k === "arguments" && typeof dst[k] === "string") dst[k] += v;
+      else dst[k] = v;
+    }
+    return dst;
+  }
+  function relayError(x, status) {
+    const e = Array.isArray(x) ? x[0] : x;
+    const o = e && typeof e.error === "object" && e.error ? e.error : e;
+    const msg = (o && (o.message || o.msg)) || (typeof o === "string" ? o : "") || `HTTP ${status || "?"}`;
+    return Object.assign(new Error(msg), { status: status || (o && (typeof o.code === "number" ? o.code : undefined)), code: o && (o.status || o.code), relay: true });
+  }
+  async function httpError(res) {
+    let body = null, raw = "";
+    try { raw = await res.text(); body = JSON.parse(raw); } catch (e) { body = raw.slice(0, 300) || null; }
+    return relayError(body, res.status);
+  }
+  async function* events(res) {
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    const parse = block => {
+      const data = block.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).replace(/^ /, "")).join("\n");
+      return data && data !== "[DONE]" ? JSON.parse(data) : null;
+    };
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true }).replace(/\r/g, "");
+      for (let i; (i = buf.indexOf("\n\n")) >= 0;) { const ev = parse(buf.slice(0, i)); buf = buf.slice(i + 2); if (ev) yield ev; }
+    }
+    const ev = parse(buf.replace(/\r/g, "").trim());
+    if (ev) yield ev;
+  }
+  const badRequest = e => e && (e.status === 400 || /reasoning|effort|thinking/i.test(String(e.message || "")));
   function addUsage(u, x) {
     if (!x || typeof x !== "object" || Array.isArray(x)) return;
-    u.input += x.input_tokens || x.prompt_tokens || 0;
-    u.output += x.output_tokens || x.completion_tokens || 0;
+    u.input += x.prompt_tokens || x.input_tokens || 0;
+    u.output += x.completion_tokens || x.output_tokens || 0;
   }
 
-  async function runPuter({ puter, model, effort, system, history, tools: ts, onText, signal, maxTokens = 16000, maxRounds = 12 }) {
-    const defs = ts.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+  async function runRelay({ url, fetch: f, model = FREE_MODEL, effort, system, history, tools: ts, onText, signal, maxTokens = 32000, maxRounds = 12 }) {
+    f = f || fetch.bind(globalThis);
+    const defs = ts.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: plainSchema(t.input_schema) } }));
     const byName = Object.fromEntries(ts.map(t => [t.name, t]));
     const messages = history.slice();
     const usage = { input: 0, output: 0 };
     const stop = () => { if (signal && signal.aborted) throw Object.assign(new Error("已停止"), { name: "AbortError" }); };
     let text = "", useEffort = !!effort;
 
-    // One request: streams text into `text`; returns what the model said and the tools it called.
+    // One request: streams text into `text`; returns what the model said, the tool calls and any other fields of
+    // the assistant message (such as reasoning_content), and the finish reason.
     async function turn() {
-      const opts = { model, stream: true, tools: defs, max_tokens: maxTokens, signal };
-      if (useEffort) opts.reasoning_effort = effort;
+      const body = { model, messages: [{ role: "system", content: system }, ...messages], tools: defs, max_tokens: maxTokens };
+      if (useEffort) body.reasoning_effort = effort;
       const before = text;
-      let said = "", calls = [], emitted = false;
+      let said = "", calls = [], extra = {}, finish = null, emitted = false;
       try {
-        const stream = await puter.ai.chat([{ role: "system", content: system }, ...messages], opts);
-        for await (const p of stream) {
+        const res = await f(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+        if (!res.ok) throw await httpError(res);
+        for await (const ev of events(res)) {
           stop();
-          if (!p || typeof p !== "object") continue;
-          if (p.type === "error") throw puterError(p);
-          if (p.usage) addUsage(usage, p.usage);
-          if (p.type === "tool_use") { calls.push(p); emitted = true; continue; }
-          if (typeof p.text === "string" && (p.type === "text" || p.type == null)) {
-            if (!said && text && !/\n\s*$/.test(text)) text += "\n\n";
-            said += p.text; text += p.text; emitted = true; onText(text);
+          if (ev.error) throw relayError(ev);
+          if (ev.usage) addUsage(usage, ev.usage);
+          const ch = ev.choices && ev.choices[0];
+          if (!ch) continue;
+          for (const [k, v] of Object.entries(ch.delta || {})) {
+            if (k === "content") {
+              if (typeof v !== "string" || !v) continue;
+              if (!said && text && !/\n\s*$/.test(text)) text += "\n\n";
+              said += v; text += v; emitted = true; onText(text);
+            } else if (k === "tool_calls" && Array.isArray(v)) {
+              for (const tc of v) {
+                let i = Number.isInteger(tc.index) ? tc.index : calls.length;
+                if (calls[i] && tc.id && calls[i].id && calls[i].id !== tc.id) i = calls.length; // a new call
+                calls[i] = mergeDelta(calls[i] || {}, tc); emitted = true;
+              }
+            } else if (k !== "role" && v != null) {
+              extra[k] = typeof v === "string" ? (extra[k] || "") + v : typeof v === "object" ? mergeDelta(extra[k] || {}, v) : v;
+            }
           }
+          if (ch.finish_reason) finish = ch.finish_reason;
         }
       } catch (e) {
         stop();
-        const err = e && e.puter ? e : (e && typeof e === "object" && !(e instanceof Error) ? puterError(e) : e);
-        if (useEffort && !emitted && badRequest(err)) { useEffort = false; text = before; return turn(); }
-        throw err;
+        if (useEffort && !emitted && badRequest(e)) { useEffort = false; text = before; return turn(); }
+        throw e;
       }
       stop();
-      return { said, calls };
+      return { said, calls: calls.filter(Boolean), extra, finish };
     }
 
     for (let round = 0; round < maxRounds; round++) {
-      const { said, calls } = await turn();
+      const { said, calls, extra, finish } = await turn();
+      if (calls.length && finish === "length") throw Object.assign(new Error("工具输入在长度上限处被截断，请重试。"), { relay: true });
       if (!calls.length) {
+        if (finish === "content_filter" || finish === "safety") return { text, messages: null, usage, note: { err: true, text: "模型的安全过滤拦截了这个回答。" } };
         if (!said) return { text, messages: null, usage, note: { err: true, text: "模型没有给出回答，请重试。" } };
         messages.push({ role: "assistant", content: said });
-        return { text, messages, usage, note: null };
+        return { text, messages, usage, note: finish === "length" ? { text: "回答因长度被截断。" } : null };
       }
       const runs = calls.map((c, i) => {
-        let input = c.input !== undefined ? c.input : c.arguments;
-        if (typeof input === "string") { try { input = JSON.parse(input || "{}"); } catch (e) { input = undefined; } }
-        return { id: c.id || `call_${round}_${i}`, name: c.name, input };
+        if (!c.id) c.id = `call_${round}_${i}`;
+        if (!c.type) c.type = "function";
+        const fn = c.function || (c.function = {});
+        let input;
+        try { input = JSON.parse(fn.arguments || "{}"); } catch (e) { input = undefined; fn.arguments = "{}"; }
+        return { id: c.id, name: fn.name, input };
       });
-      const tool_calls = runs.map(r => ({ id: r.id, type: "function", function: { name: r.name, arguments: JSON.stringify(r.input === undefined ? {} : r.input) } }));
-      messages.push(said ? { role: "assistant", content: said, tool_calls } : { role: "assistant", tool_calls });
+      const turnMsg = { role: "assistant", ...extra, tool_calls: calls };
+      if (said) turnMsg.content = said;
+      messages.push(turnMsg);
       for (const r of runs) {
         const out = r.input === undefined ? { error: true, content: JSON.stringify({ INVALID_JSON: "工具输入不是合法 JSON，请重新调用" }) }
                                           : await execTool(byName[r.name], r.name, r.input);
@@ -262,7 +325,7 @@ ${d.skill}`;
     return { text, messages, usage, note: { text: `工具调用达到 ${maxRounds} 轮上限，回答可能不完整。` } };
   }
 
-  const api = { MODELS, PUTER_MODELS, EFFORT, FALLBACK_BETA, preface, tools, checkInput, runTool, runSample, runSDK, runPuter, echoContent };
+  const api = { MODELS, EFFORT, FREE_MODEL, FREE_EFFORT, FALLBACK_BETA, preface, tools, checkInput, runTool, runSample, runSDK, runRelay, plainSchema, echoContent };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HCSAgent = api;
 })(typeof self !== "undefined" ? self : this);
