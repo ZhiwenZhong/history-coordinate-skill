@@ -83,11 +83,13 @@ def build() -> dict:
 
 SITE_FILES = ["index.html", "app.js", "agent.js", "hcs.js", "data.json", "vendor"]
 
-# The public site takes visitors' API keys, so it may talk only to itself and api.anthropic.com.
-# (Not added to ui/index.html itself: inside claude.ai the host sets its own policy.)
-CSP = ("default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com; "
+# The public site may talk only to itself, api.anthropic.com (visitors' own keys) and Puter (free mode:
+# js.puter.com serves Puter.js, which app.js loads only when free mode is used; api.puter.com answers;
+# puter.com hosts the sign-in). (Not added to ui/index.html itself: inside claude.ai the host sets its own policy.)
+CSP = ("default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com https://js.puter.com; "
        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
-       "connect-src 'self' https://api.anthropic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'")
+       "connect-src 'self' https://api.anthropic.com https://api.puter.com https://puter.com; "
+       "frame-src https://puter.com; img-src 'self' data:; base-uri 'none'; form-action 'none'")
 
 
 def site(out: Path) -> None:

@@ -1,7 +1,10 @@
 /* app.js — the web UI. Runs in two places:
    - inside claude.ai (an artifact): Claude answers through the page's `sample` capability;
-   - anywhere else (GitHub Pages): the visitor's own Anthropic API key, kept in their browser,
-     sent only to api.anthropic.com by the official SDK (ui/vendor/). */
+   - anywhere else (GitHub Pages), the visitor picks one of:
+     · free (default): Claude through Puter.js — the visitor signs in to Puter (a temporary account works)
+       and the usage counts against their own Puter allowance; the site needs no key and pays nothing;
+     · their own Anthropic API key, kept in their browser and sent only to api.anthropic.com
+       by the official SDK (ui/vendor/). */
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -17,25 +20,40 @@ const SUGG = [
 ];
 const KEY = "hcs-chat-v2", APIKEY = "hcs-api-key";
 const SDK_URL = "./vendor/anthropic-sdk-1.12.0.mjs";
+const PUTER_JS = "https://js.puter.com/v2/";
 const RE_ID = /\b(SJ|ZT|WW|RL|TC)-\d{2}\b/g, RE_HAS = /\b(SJ|ZT|WW|RL|TC)-\d{2}\b/;
 const A = window.HCSAgent;
 
-let H = null, mode = null, sample = null, busy = false, ctrl = null, pending = null, sdkP = null;
-let state = { msgs: [], api: [], tier: "complex", model: A.MODELS[0].id, analysis: null, pick: null };
+let H = null, mode = null, sample = null, busy = false, ctrl = null, pending = null, sdkP = null, puterP = null;
+// api: Anthropic-format history (own key); papi: OpenAI-format history (Puter). prov: "puter" | "key".
+let state = { msgs: [], api: [], papi: [], prov: "puter", tier: "complex", model: A.MODELS[0].id, pmodel: A.PUTER_MODELS[0].id, analysis: null, pick: null };
 const store = { get(k, s) { try { return (s || localStorage).getItem(k); } catch (e) { return null; } },
                 set(k, v, s) { try { (s || localStorage).setItem(k, v); } catch (e) {} },
                 del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} } };
 try { Object.assign(state, JSON.parse(store.get(KEY) || "{}")); } catch (e) {}
+if (!Array.isArray(state.papi)) state.papi = [];
+if (state.prov !== "key" && state.prov !== "puter") state.prov = "puter";
 if (!A.MODELS.some(m => m.id === state.model)) state.model = A.MODELS[0].id;
+if (!A.PUTER_MODELS.some(m => m.id === state.pmodel)) state.pmodel = A.PUTER_MODELS[0].id;
 const save = () => store.set(KEY, JSON.stringify(state));
 const apiKey = () => store.get(APIKEY, sessionStorage) || store.get(APIKEY) || "";
+const free = () => mode === "web" && state.prov === "puter";
+// The conversation so far as plain text turns, for a provider that has not seen it (after switching).
+const textHistory = () => {
+  const out = [];
+  for (let i = 0; i + 1 < state.msgs.length; i += 2) {
+    const u = state.msgs[i], a = state.msgs[i + 1];
+    if (u.role === "user" && a.role === "assistant" && a.content && a.content !== "（无回答）") out.push({ role: "user", content: u.content }, { role: "assistant", content: a.content });
+  }
+  return out;
+};
 
 // ---------------------------------------------------------------- where are we running?
-// In claude.ai the page sits in a frame and window.claude appears; anywhere else, use the visitor's key.
+// In claude.ai the page sits in a frame and window.claude appears; anywhere else, free mode or the visitor's key.
 const modeP = (async () => {
-  if (window.top === window) return "byok";
+  if (window.top === window) return "web";
   for (let i = 0; i < 20 && !(window.claude && window.claude.use); i++) await new Promise(r => setTimeout(r, 150));
-  if (!(window.claude && window.claude.use)) return "byok";
+  if (!(window.claude && window.claude.use)) return "web";
   try { sample = await window.claude.use("sample"); } catch (e) { sample = null; }
   return "claude";
 })();
@@ -43,36 +61,82 @@ modeP.then(m => {
   mode = m;
   document.body.dataset.mode = m;
   if (m === "claude" && !sample) banner("这个页面在这里无法调用 Claude。右侧的坐标读数和机制卡仍可浏览。");
-  if (m === "byok") { $("settings").hidden = false; renderKeyState(); }
+  if (m === "web") { $("settings").hidden = false; renderHow(); if (free()) loadPuter().catch(() => {}); }
 });
 function banner(t) { const b = $("banner"); b.textContent = t; b.hidden = !t; }
-function renderKeyState() {
-  const m = A.MODELS.find(x => x.id === state.model);
-  $("how").textContent = apiKey() ? `使用你的 API key · ${m.name}` : "需要你自己的 Anthropic API key：点「设置」。";
+function renderHow() {
+  if (state.prov === "puter") {
+    const m = A.PUTER_MODELS.find(x => x.id === state.pmodel);
+    const signedIn = window.puter && window.puter.auth && window.puter.auth.isSignedIn();
+    $("how").textContent = `免费模式 · ${m.name} · ` + (signedIn ? "已登录 Puter" : "首次提问时登录 Puter（可用临时账号）");
+  } else {
+    const m = A.MODELS.find(x => x.id === state.model);
+    $("how").textContent = apiKey() ? `使用你的 API key · ${m.name}` : "需要你自己的 Anthropic API key：点「设置」。";
+  }
 }
 
-// ---------------------------------------------------------------- settings (visitor's key)
-function openSettings(q) {
+// Puter.js is loaded only for free mode (preloaded, so that signing in still happens within the visitor's click).
+function loadPuter() {
+  return puterP || (puterP = new Promise((res, rej) => {
+    if (window.puter) return res(window.puter);
+    const s = document.createElement("script");
+    s.src = PUTER_JS; s.async = true;
+    s.onload = () => (window.puter ? res(window.puter) : rej(new Error("Puter.js 载入后不可用")));
+    s.onerror = () => { puterP = null; s.remove(); rej(Object.assign(new Error("无法载入 Puter.js（js.puter.com）。请检查网络或广告拦截插件。"), { code: "load_failed" })); };
+    document.head.append(s);
+  }));
+}
+// Puter rejects with Error objects, {code, message}, {error: {code, message}} or {error: "code", msg}.
+function perr(e) {
+  const x = e && typeof e === "object" && e.error && typeof e.error === "object" ? e.error : e;
+  const code = x && typeof x === "object" ? String(x.code || (typeof x.error === "string" ? x.error : "") || "") : "";
+  const message = x && typeof x === "object" ? String(x.message || x.msg || "") : String(x || "");
+  return { code, message, all: `${code} ${message}` };
+}
+function signInNote(e) {
+  const { code, all } = perr(e);
+  if (code === "load_failed") return perr(e).message;
+  if (/popup_blocked/i.test(all)) return "浏览器拦截了 Puter 的登录窗口。请再按一次「问」，或允许本站弹出窗口。";
+  if (/auth_window_closed|auth_canceled|closed|cancel/i.test(all)) return "免费模式需要登录 Puter（会自动创建临时账号）。也可以在「设置」中改用自己的 Anthropic API key。";
+  return "无法登录 Puter：" + (perr(e).message || code || "未知错误") + "。也可以在「设置」中改用自己的 API key。";
+}
+
+// ---------------------------------------------------------------- settings
+function fillModels(prov) {
+  const list = prov === "puter" ? A.PUTER_MODELS : A.MODELS;
+  $("model").innerHTML = list.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+  $("model").value = prov === "puter" ? state.pmodel : state.model;
+  $("keybox").hidden = prov !== "key";
+  $("forget").hidden = prov !== "key";
+  $("pfine").hidden = prov !== "puter";
+}
+const chosenProv = () => (document.querySelector('input[name="prov"]:checked') || {}).value || "puter";
+function openSettings(q, prov) {
   pending = q || null;
+  document.querySelector(`input[name="prov"][value="${prov || state.prov}"]`).checked = true;
+  fillModels(chosenProv());
   $("apikey").value = apiKey();
   $("remember").checked = !!store.get(APIKEY);
-  $("model").innerHTML = A.MODELS.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
-  $("model").value = state.model;
   $("keyerr").textContent = "";
   $("dlg").showModal();
-  $("apikey").focus();
+  (chosenProv() === "key" ? $("apikey") : document.querySelector('input[name="prov"]:checked')).focus();
 }
+$("keyform").addEventListener("change", e => { if (e.target.name === "prov") fillModels(e.target.value); });
 $("keyform").addEventListener("submit", e => {
   e.preventDefault();
-  const k = $("apikey").value.trim();
-  if (k && !k.startsWith("sk-ant-")) { $("keyerr").textContent = "Anthropic 的 API key 以 sk-ant- 开头。"; return; }
-  store.del(APIKEY);
-  if (k) store.set(APIKEY, k, $("remember").checked ? localStorage : sessionStorage);
-  state.model = $("model").value; save();
-  $("dlg").close(); renderKeyState();
-  if (k && pending) { const q = pending; pending = null; ask(q); }
+  const prov = chosenProv(), k = $("apikey").value.trim();
+  if (prov === "key") {
+    if (k && !k.startsWith("sk-ant-")) { $("keyerr").textContent = "Anthropic 的 API key 以 sk-ant- 开头。"; return; }
+    store.del(APIKEY);
+    if (k) store.set(APIKEY, k, $("remember").checked ? localStorage : sessionStorage);
+    state.model = $("model").value;
+  } else state.pmodel = $("model").value;
+  if (prov !== state.prov) { state.prov = prov; state.api = textHistory(); state.papi = textHistory(); }
+  save(); $("dlg").close(); renderHow(); banner("");
+  if (prov === "puter") loadPuter().catch(() => {});
+  if (pending && (prov === "puter" || k)) { const q = pending; pending = null; ask(q); }
 });
-$("forget").addEventListener("click", () => { store.del(APIKEY); $("apikey").value = ""; renderKeyState(); });
+$("forget").addEventListener("click", () => { store.del(APIKEY); $("apikey").value = ""; renderHow(); });
 $("cancel").addEventListener("click", () => { pending = null; $("dlg").close(); });
 $("settings").addEventListener("click", () => openSettings());
 
@@ -132,7 +196,18 @@ function renderThread() {
 // ---------------------------------------------------------------- ask
 function sdk() { return sdkP || (sdkP = import(SDK_URL).then(m => m.default)); }
 
+function puterNote(e) {
+  const { code, message, all } = perr(e);
+  if (/auth|sign.?in|unauthori[sz]ed|401/i.test(code) || /unauthori[sz]ed/i.test(message)) return { err: true, text: "Puter 登录已失效或被取消。请再问一次以重新登录，或在「设置」中改用自己的 API key。" };
+  if (/insufficient|funds|balance|credit|quota|allowance|usage.?limit|limit.?(reached|exceeded)|upgrade|402/i.test(all)) return { err: true, setup: true, text: "你的 Puter 免费额度不够了。可在「设置」中换用 Claude Haiku 5.5（最省），或改用自己的 Anthropic API key。" };
+  if (/rate.?limit|429|too many/i.test(all)) return { err: true, text: "模型服务暂时繁忙（限流），请稍后再试。" };
+  if (/network|timeout/i.test(code)) return { err: true, text: "无法连接 Puter，请检查网络后重试。" };
+  return { err: true, text: "Puter 返回错误：" + (message || code || String(e)) };
+}
+
 function errNote(e, Anthropic) {
+  if (e && e.name === "AbortError") return { text: "已停止。" };
+  if (e && e.puter) return puterNote(e);
   if (Anthropic) {
     if (e instanceof Anthropic.APIUserAbortError) return { text: "已停止。" };
     if (e instanceof Anthropic.AuthenticationError) return { err: true, key: true, text: "API key 无效。请在「设置」中检查。" };
@@ -142,7 +217,6 @@ function errNote(e, Anthropic) {
     if (e instanceof Anthropic.APIConnectionError) return { err: true, text: "无法连接 api.anthropic.com，请检查网络。" };
     if (e instanceof Anthropic.APIError) return { err: true, text: `Anthropic 服务暂时不可用（${e.status || "?"}），请稍后再试。` };
   }
-  if (e && e.name === "AbortError") return { text: "已停止。" };
   if (e && e.code === "rate_limited") return { err: true, text: "请求太频繁，请稍等再问。" };
   if (e && e.code === "not_granted") return { err: true, text: "这个页面没有获准调用 Claude。" };
   return { err: true, text: "出错了：" + ((e && e.message) || e) };
@@ -152,7 +226,22 @@ async function ask(q) {
   q = q.trim(); if (!q || busy || !H) return;
   if (!mode) await modeP;
   if (mode === "claude" && !sample) { banner("这个页面在这里无法调用 Claude。"); return; }
-  if (mode === "byok" && !apiKey()) { openSettings(q); return; }
+  if (mode === "web" && state.prov === "key" && !apiKey()) { openSettings(q); return; }
+  let puter = null;
+  if (free()) {
+    // Sign in first, while this click still counts as the visitor's action (browsers block other popups).
+    busy = true; setBusy();
+    try {
+      puter = await loadPuter();
+      if (!puter.auth.isSignedIn()) await puter.auth.signIn({ attempt_temp_user_creation: true });
+    } catch (e) {
+      busy = false; setBusy();
+      banner(signInNote(e));
+      if (!$("q").value.trim()) { $("q").value = q; grow(); }
+      return;
+    }
+    banner(""); renderHow();
+  }
   busy = true; setBusy();
   const user = { role: "user", content: q };
   addMsg("user", q);
@@ -173,6 +262,13 @@ async function ask(q) {
     if (mode === "claude") {
       const r = await A.runSample({ sample, system, msgs: [...state.msgs, user], tools, tier: state.tier, onText, signal: ctrl.signal });
       text = r.text || text; note = r.note;
+    } else if (puter) {
+      const m = A.PUTER_MODELS.find(x => x.id === state.pmodel);
+      const r = await A.runPuter({ puter, model: m.id, effort: A.EFFORT[state.tier], system, history: [...state.papi, user], tools, onText, signal: ctrl.signal });
+      text = r.text || text; note = r.note;
+      if (r.messages) state.papi = r.messages;
+      const u = r.usage;
+      meta = `${m.name} · 免费模式（Puter，计入你的 Puter 额度）` + (u.input || u.output ? ` · 输入 ${kfmt(u.input)} tokens · 输出 ${kfmt(u.output)}` : "");
     } else {
       Anthropic = await sdk();
       const m = A.MODELS.find(x => x.id === state.model);
@@ -187,14 +283,15 @@ async function ask(q) {
     }
   } catch (e) {
     text = (e && e.text) || text;
-    note = errNote(e, Anthropic);
+    note = ctrl.signal.aborted ? { text: "已停止。" } : errNote(e, Anthropic);
   }
   cancelAnimationFrame(raf);
   if (text) renderMd(body, text); else body.innerHTML = "";
   addFoot(el, text, note, meta);
   state.msgs.push(user, { role: "assistant", content: text || "（无回答）", tools: toolLog, note, meta });
   save(); busy = false; ctrl = null; setBusy(); toBottom();
-  if (note && note.key) openSettings();
+  if (note && note.key) openSettings(null, "key");
+  if (note && note.setup) openSettings();
 }
 function setBusy() {
   const b = $("send");
@@ -275,7 +372,7 @@ $("form").addEventListener("submit", e => { e.preventDefault(); if (busy) { if (
 $("q").addEventListener("input", grow);
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $("form").requestSubmit(); } });
 $("depth").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.tier = b.dataset.tier; save(); syncDepth(); });
-$("reset").addEventListener("click", () => { state.msgs = []; state.api = []; save(); renderThread(); $("q").focus(); });
+$("reset").addEventListener("click", () => { state.msgs = []; state.api = []; state.papi = []; save(); renderThread(); $("q").focus(); });
 $("sugg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) ask(b.textContent); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-mech]"); if (b && H) showMech(b.dataset.mech); });
 $("t-read").addEventListener("click", () => tab("read"));

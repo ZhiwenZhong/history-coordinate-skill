@@ -163,6 +163,82 @@ async function main() {
     assert.throws(() => got.opts.tools.find(t => t.name === "get_case").execute({}), /缺少参数/);
   }
 
+  // ---- free mode: runPuter against a fake Puter.js that replays scripted stream parts
+  function fakePuter(script) {
+    const calls = [];
+    return { calls, ai: { async chat(msgs, opts) {
+      calls.push({ msgs: JSON.parse(JSON.stringify(msgs)), opts: { ...opts, signal: undefined } });
+      const step = script.shift();
+      if (step.throw) throw step.throw;
+      return (async function* () { for (const p of step) yield p; })();
+    } } };
+  }
+  const pbase = { model: "claude-haiku-5-5", effort: "medium", system: "SYS", tools, onText: () => {} };
+
+  // 10. a tool round, then an answer; OpenAI-style messages; history not mutated; text joined across rounds
+  {
+    const history = [user];
+    const puter = fakePuter([
+      [{ type: "text", text: "先评分。" }, { type: "tool_use", id: "c1", name: "score_case", input: { case_id: "ming-late-1630" } }],
+      [{ type: "reasoning_detail" }, { type: "text", text: "**危机**相位。" }, { type: "text", text: "见 [ZT-04]。" }]
+    ]);
+    const seen = [];
+    const r = await A.runPuter({ ...pbase, puter, history, onText: t => seen.push(t) });
+    assert.strictEqual(history.length, 1, "history must not be mutated");
+    assert.strictEqual(r.text, "先评分。\n\n**危机**相位。见 [ZT-04]。");
+    assert.strictEqual(seen[seen.length - 1], r.text);
+    assert.deepStrictEqual(r.messages.map(m => m.role), ["user", "assistant", "tool", "assistant"]);
+    assert.deepStrictEqual(r.messages[1].tool_calls, [{ id: "c1", type: "function", function: { name: "score_case", arguments: '{"case_id":"ming-late-1630"}' } }]);
+    assert.strictEqual(r.messages[1].content, "先评分。");
+    assert.strictEqual(r.messages[2].tool_call_id, "c1");
+    assert.strictEqual(JSON.parse(r.messages[2].content).overall, sc.overall);
+    assert.strictEqual(r.messages[3].content, "**危机**相位。见 [ZT-04]。");
+    const c0 = puter.calls[0];
+    assert.deepStrictEqual(c0.msgs[0], { role: "system", content: "SYS" });
+    assert.strictEqual(c0.opts.model, "claude-haiku-5-5");
+    assert.strictEqual(c0.opts.stream, true);
+    assert.strictEqual(c0.opts.reasoning_effort, "medium");
+    assert.strictEqual(c0.opts.tools.length, tools.length);
+    assert.deepStrictEqual(Object.keys(c0.opts.tools[0]), ["type", "function"]);
+    assert.deepStrictEqual(c0.opts.tools[0].function.parameters, tools[0].input_schema);
+    assert.strictEqual(puter.calls[1].msgs.length, 4, "second call: system + user + assistant + tool");
+  }
+
+  // 11. a tool call with no text omits content; invalid input and unparseable JSON become ERROR results
+  {
+    const puter = fakePuter([
+      [{ type: "tool_use", id: "a", name: "get_mechanisms", input: {} }, { type: "tool_use", id: "b", name: "get_case", input: "{not json" }],
+      [{ type: "text", text: "ok" }]
+    ]);
+    const r = await A.runPuter({ ...pbase, puter, history: [user] });
+    assert(!("content" in r.messages[1]), "no empty text in an assistant turn");
+    assert.strictEqual(r.messages[1].tool_calls[1].function.arguments, "{}");
+    assert(r.messages[2].content.startsWith("ERROR: ") && r.messages[2].content.includes("缺少参数 ids"));
+    assert(r.messages[3].content.includes("INVALID_JSON"));
+  }
+
+  // 12. an error part is thrown (marked as a Puter error); a rejected reasoning_effort is retried once without it
+  {
+    await assert.rejects(A.runPuter({ ...pbase, puter: fakePuter([[{ type: "error", message: "insufficient funds", code: "insufficient_funds" }]]), history: [user] }),
+      e => e.puter === true && e.code === "insufficient_funds");
+    const puter = fakePuter([{ throw: { error: { code: "bad_request", message: "unsupported parameter: reasoning_effort", status: 400 } } }, [{ type: "text", text: "ok" }], [{ type: "text", text: "again" }]]);
+    const r = await A.runPuter({ ...pbase, puter, history: [user] });
+    assert.strictEqual(r.text, "ok");
+    assert.strictEqual(puter.calls[0].opts.reasoning_effort, "medium");
+    assert(!("reasoning_effort" in puter.calls[1].opts));
+  }
+
+  // 13. abort stops the loop with an AbortError; an empty answer leaves the history alone
+  {
+    const ctl = new AbortController();
+    const puter = fakePuter([[{ type: "text", text: "partial" }, { type: "text", text: "more" }]]);
+    const p = A.runPuter({ ...pbase, puter, history: [user], signal: ctl.signal, onText: () => ctl.abort() });
+    await assert.rejects(p, e => e.name === "AbortError");
+    const r = await A.runPuter({ ...pbase, puter: fakePuter([[]]), history: [user] });
+    assert.strictEqual(r.messages, null);
+    assert(r.note.err);
+  }
+
   console.log("ui/agent.js: all checks passed");
 }
 

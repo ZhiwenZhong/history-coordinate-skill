@@ -57,7 +57,9 @@ def test_site_build(tmp_path):
     out = tmp_path / "site"
     build.site(out)
     html = (out / "index.html").read_text(encoding="utf-8")
-    assert "connect-src 'self' https://api.anthropic.com" in html
+    assert "connect-src 'self' https://api.anthropic.com https://api.puter.com" in html
+    puter_js = re.search(r'PUTER_JS = "([^"]+)"', (out / "app.js").read_text(encoding="utf-8")).group(1)
+    assert puter_js.startswith("https://js.puter.com/") and "https://js.puter.com" in html.split("script-src", 1)[1].split(";", 1)[0]
     assert not re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", html), "inline scripts would be blocked by the CSP"
     for src in re.findall(r'<script src="([^"]+)"', html):
         assert src.startswith("https://cdnjs.cloudflare.com/") or (out / src).is_file(), src

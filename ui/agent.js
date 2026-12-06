@@ -1,6 +1,7 @@
-/* agent.js — what Claude is told and can do in the web UI, and the two ways of running it:
-   runSample (inside claude.ai, via the page's `sample` capability) and
-   runSDK (anywhere else, with the visitor's own API key and the official Anthropic SDK). */
+/* agent.js — what Claude is told and can do in the web UI, and the three ways of running it:
+   runSample (inside claude.ai, via the page's `sample` capability),
+   runPuter  (free for the visitor: Claude through Puter.js, on their own Puter account's allowance) and
+   runSDK    (with the visitor's own API key and the official Anthropic SDK). */
 (function (root) {
   "use strict";
 
@@ -8,6 +9,12 @@
     { id: "claude-opus-5-5", name: "Claude Opus 5.5", fallback: true },
     { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", fallback: true },
     { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", fallback: false } // no server-side fallback on Haiku 5.5
+  ];
+  // Free mode. Haiku first: it uses the least of the visitor's Puter allowance.
+  const PUTER_MODELS = [
+    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
+    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
+    { id: "claude-opus-5-5", name: "Claude Opus 5.5" }
   ];
   const EFFORT = { quick: "low", default: "medium", complex: "high" };
   const FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -97,13 +104,18 @@ ${d.skill}`;
   }
   const asText = r => (typeof r === "string" ? r : JSON.stringify(r));
 
+  // One tool call → { error, content } with content as text.
+  async function execTool(t, name, input) {
+    if (!t) return { error: true, content: "未知工具 " + name };
+    const bad = checkInput(t.input_schema, input);
+    if (bad) return { error: true, content: JSON.stringify({ INVALID_INPUT: bad, input }) };
+    try { return { error: false, content: asText(await t.run(input)) }; }
+    catch (e) { return { error: true, content: String((e && e.message) || e) }; }
+  }
   async function runTool(t, use) {
-    const fail = msg => ({ type: "tool_result", tool_use_id: use.id, is_error: true, content: msg });
-    if (!t) return fail("未知工具 " + use.name);
-    const bad = checkInput(t.input_schema, use.input);
-    if (bad) return fail(JSON.stringify({ INVALID_INPUT: bad, input: use.input }));
-    try { return { type: "tool_result", tool_use_id: use.id, content: asText(await t.run(use.input)) }; }
-    catch (e) { return fail(String((e && e.message) || e)); }
+    const r = await execTool(t, use.name, use.input);
+    return r.error ? { type: "tool_result", tool_use_id: use.id, is_error: true, content: r.content }
+                   : { type: "tool_result", tool_use_id: use.id, content: r.content };
   }
 
   // ------------------------------------------------------------------ inside claude.ai
@@ -173,7 +185,84 @@ ${d.skill}`;
     return { text, messages, usage, served, note: { text: `工具调用达到 ${maxRounds} 轮上限，回答可能不完整。` } };
   }
 
-  const api = { MODELS, EFFORT, FALLBACK_BETA, preface, tools, checkInput, runTool, runSample, runSDK, echoContent };
+  // ------------------------------------------------------------------ free: Claude through Puter.js
+  // Puter takes OpenAI-style messages: tools are {type:"function", function:{…}}, an assistant turn that calls
+  // tools carries tool_calls, and each result is a {role:"tool"} message. It streams parts {type:"text", text},
+  // {type:"tool_use", id, name, input} and {type:"error", message}. `history` excludes the system prompt and is
+  // never mutated: on success the extended list is returned, on any error the caller keeps the old one.
+  // `effort` is sent as Puter's reasoning_effort; if Puter rejects it, the round is retried once without it.
+  function puterError(p) {
+    const x = p && typeof p.error === "object" && p.error ? p.error : p;
+    return Object.assign(new Error((x && (x.message || x.msg)) || "Puter 返回了错误"), { code: x && x.code, status: x && x.status, puter: true });
+  }
+  const badRequest = e => e && (e.status === 400 || /bad_request|invalid/i.test(String(e.code || "")) || /reasoning|effort|thinking/i.test(String(e.message || "")));
+  function addUsage(u, x) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return;
+    u.input += x.input_tokens || x.prompt_tokens || 0;
+    u.output += x.output_tokens || x.completion_tokens || 0;
+  }
+
+  async function runPuter({ puter, model, effort, system, history, tools: ts, onText, signal, maxTokens = 16000, maxRounds = 12 }) {
+    const defs = ts.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+    const byName = Object.fromEntries(ts.map(t => [t.name, t]));
+    const messages = history.slice();
+    const usage = { input: 0, output: 0 };
+    const stop = () => { if (signal && signal.aborted) throw Object.assign(new Error("已停止"), { name: "AbortError" }); };
+    let text = "", useEffort = !!effort;
+
+    // One request: streams text into `text`; returns what the model said and the tools it called.
+    async function turn() {
+      const opts = { model, stream: true, tools: defs, max_tokens: maxTokens, signal };
+      if (useEffort) opts.reasoning_effort = effort;
+      const before = text;
+      let said = "", calls = [], emitted = false;
+      try {
+        const stream = await puter.ai.chat([{ role: "system", content: system }, ...messages], opts);
+        for await (const p of stream) {
+          stop();
+          if (!p || typeof p !== "object") continue;
+          if (p.type === "error") throw puterError(p);
+          if (p.usage) addUsage(usage, p.usage);
+          if (p.type === "tool_use") { calls.push(p); emitted = true; continue; }
+          if (typeof p.text === "string" && (p.type === "text" || p.type == null)) {
+            if (!said && text && !/\n\s*$/.test(text)) text += "\n\n";
+            said += p.text; text += p.text; emitted = true; onText(text);
+          }
+        }
+      } catch (e) {
+        stop();
+        const err = e && e.puter ? e : (e && typeof e === "object" && !(e instanceof Error) ? puterError(e) : e);
+        if (useEffort && !emitted && badRequest(err)) { useEffort = false; text = before; return turn(); }
+        throw err;
+      }
+      stop();
+      return { said, calls };
+    }
+
+    for (let round = 0; round < maxRounds; round++) {
+      const { said, calls } = await turn();
+      if (!calls.length) {
+        if (!said) return { text, messages: null, usage, note: { err: true, text: "模型没有给出回答，请重试。" } };
+        messages.push({ role: "assistant", content: said });
+        return { text, messages, usage, note: null };
+      }
+      const runs = calls.map((c, i) => {
+        let input = c.input !== undefined ? c.input : c.arguments;
+        if (typeof input === "string") { try { input = JSON.parse(input || "{}"); } catch (e) { input = undefined; } }
+        return { id: c.id || `call_${round}_${i}`, name: c.name, input };
+      });
+      const tool_calls = runs.map(r => ({ id: r.id, type: "function", function: { name: r.name, arguments: JSON.stringify(r.input === undefined ? {} : r.input) } }));
+      messages.push(said ? { role: "assistant", content: said, tool_calls } : { role: "assistant", tool_calls });
+      for (const r of runs) {
+        const out = r.input === undefined ? { error: true, content: JSON.stringify({ INVALID_JSON: "工具输入不是合法 JSON，请重新调用" }) }
+                                          : await execTool(byName[r.name], r.name, r.input);
+        messages.push({ role: "tool", tool_call_id: r.id, content: out.error ? "ERROR: " + out.content : out.content });
+      }
+    }
+    return { text, messages, usage, note: { text: `工具调用达到 ${maxRounds} 轮上限，回答可能不完整。` } };
+  }
+
+  const api = { MODELS, PUTER_MODELS, EFFORT, FALLBACK_BETA, preface, tools, checkInput, runTool, runSample, runSDK, runPuter, echoContent };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HCSAgent = api;
 })(typeof self !== "undefined" ? self : this);

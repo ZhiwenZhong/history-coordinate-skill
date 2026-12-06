@@ -141,6 +141,13 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 #keyform .err{color:var(--red);margin:6px 0 0;min-height:1em}
 #keyform .fine{font-size:13px;margin-top:14px}
 #keyform a{color:var(--tool)}
+#keyform fieldset{border:0;margin:0;padding:0}
+#keyform legend{font-size:14px;font-weight:500;padding:0;margin:0 0 2px}
+#keyform .opt{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:8px 0;padding:10px 12px;border:1.5px solid var(--rule);border-radius:6px;cursor:pointer}
+#keyform .opt:has(input:checked){border-color:var(--red)}
+#keyform .opt input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--red)}
+#keyform .opt span{font-size:14px;line-height:1.55}
+#keyform [hidden]{display:none}
 .dbtns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .dbtns .sp{flex:1}
 .btn.pri{background:var(--red);border-color:var(--red);color:#fff}
@@ -210,15 +217,23 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
 </div>
 <dialog id="dlg" aria-labelledby="dlgt">
   <form id="keyform">
-    <h2 id="dlgt">你的 Anthropic API key</h2>
-    <p>这个网站没有服务器。key 只保存在你的浏览器里，只发送给 <code>api.anthropic.com</code>；费用计入你自己的 Anthropic 账户。</p>
-    <label for="apikey">API key</label>
-    <input id="apikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
-    <p class="err" id="keyerr" aria-live="polite"></p>
+    <h2 id="dlgt">设置</h2>
+    <p>这个网站没有服务器，也不收费。选择怎样调用 Claude：</p>
+    <fieldset>
+      <legend>调用方式</legend>
+      <label class="opt"><input type="radio" name="prov" value="puter"><span><b>免费</b>：通过 <a href="https://puter.com" target="_blank" rel="noopener noreferrer">Puter</a> 登录（会自动创建临时账号，也可用自己的账号），用量计入你的 Puter 免费额度，不需要 API key。</span></label>
+      <label class="opt"><input type="radio" name="prov" value="key"><span><b>自己的 Anthropic API key</b>：key 只保存在你的浏览器里，只发送给 <code>api.anthropic.com</code>，费用计入你自己的 Anthropic 账户。</span></label>
+    </fieldset>
     <label for="model">模型</label>
     <select id="model"></select>
-    <label class="chk"><input id="remember" type="checkbox"> 在这台设备上记住 key（否则关闭标签页即清除）</label>
-    <p class="fine">没有 key？在 <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a> 创建，并建议设置用量上限。一次深入分析通常消耗数万输入 tokens（多数来自缓存）。</p>
+    <p class="fine" id="pfine">Haiku 最省额度；Sonnet、Opus 更强，但消耗快得多。Puter 是第三方服务：你的问题经由 puter.com 发送给模型。</p>
+    <div id="keybox">
+      <label for="apikey">API key</label>
+      <input id="apikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
+      <p class="err" id="keyerr" aria-live="polite"></p>
+      <label class="chk"><input id="remember" type="checkbox"> 在这台设备上记住 key（否则关闭标签页即清除）</label>
+      <p class="fine">没有 key？在 <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Anthropic Console</a> 创建，并建议设置用量上限。一次深入分析通常消耗数万输入 tokens（多数来自缓存）。</p>
+    </div>
     <div class="dbtns">
       <button type="button" class="btn" id="forget">清除 key</button>
       <span class="sp"></span>
