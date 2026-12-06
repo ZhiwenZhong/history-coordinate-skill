@@ -24,7 +24,7 @@ description: >-
 | 理论与数据来源 | [references/research.md](references/research.md) |
 | 完整示例 | [examples/demo-conversation.md](examples/demo-conversation.md) |
 
-工具未安装时：在仓库根目录 `pip install -e .`。
+运行 `hcs` 时，先进入本 Skill 的目录（案例路径相对于它）。`hcs` 不在 PATH 上时用 `.venv/bin/hcs`；`.venv` 也不存在时先安装：`python3 -m venv .venv && .venv/bin/pip install -e .`（Homebrew 等受管 Python 会拒绝直接 `pip install`）。
 
 ---
 

@@ -14,3 +14,6 @@ dist/
 
 # os
 .DS_Store
+
+# web UI build output
+_site/

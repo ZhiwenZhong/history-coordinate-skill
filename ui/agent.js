@@ -1,0 +1,179 @@
+/* agent.js — what Claude is told and can do in the web UI, and the two ways of running it:
+   runSample (inside claude.ai, via the page's `sample` capability) and
+   runSDK (anywhere else, with the visitor's own API key and the official Anthropic SDK). */
+(function (root) {
+  "use strict";
+
+  const MODELS = [
+    { id: "claude-opus-5-5", name: "Claude Opus 5.5", fallback: true },
+    { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", fallback: true },
+    { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", fallback: false } // no server-side fallback on Haiku 5.5
+  ];
+  const EFFORT = { quick: "low", default: "medium", complex: "high" };
+  const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+
+  // ------------------------------------------------------------------ system prompt (deterministic: cacheable)
+  function preface(H) {
+    const d = H.data;
+    const inds = d.indicators.map(i => `${i.id} ${i.name}`).join("\n");
+    const mechs = d.mechanisms.map(m => `${m.id} ${m.name}（${d.sources[m.source].title}）→ ${m.indicators.join(",") || "—"}`).join("\n");
+    const cases = d.cases.map(c => `${c.id} ${c.name}；结局 ${(c.outcome || {}).type || "?"} ${(c.outcome || {}).year ?? ""}；${c.status}`).join("\n");
+    return `你在一个网页界面中运行，请严格按下面的 Skill 回答用户。这里没有命令行和文件系统，Skill 里提到的命令和文件对应以下工具：
+- hcs indicators、framework/indicators.yaml → list_indicators、get_indicator（含 0–3 评分锚点）
+- hcs mechanisms、framework/canon/ → find_mechanisms、get_mechanisms（引用前先取出卡片，核对其「边界」）
+- cases/*.yaml、hcs case score、hcs case compare → list_cases、get_case、score_case、compare_case。score_case 和 compare_case 既接受案例库 id，也接受你为新情境打的分：scores = {指标id: {value: 0–3 整数, confidence: high|medium|low}}，并给一个 label。为新情境打分时必须按 get_indicator 的锚点，只用快照时点之前可观察的信息，并在回答中列出每个分数的依据与证据等级。
+- framework/*.md、references/research.md → read_doc
+- hcs search、hcs power、hcs psi 在此不可用。
+你没有联网：训练截止之后的事、需要最新数据的数字，都标注「未核实」。不要编造数字。
+用 Markdown 回答，表格用 GFM 表格；引用机制卡写 id，如 [ZT-05]。用户用什么语言提问就用什么语言回答。
+
+## 指标（${d.indicators.length}）
+${inds}
+
+## 机制卡（${d.mechanisms.length}）
+${mechs}
+
+## 案例库（n=${d.cases.length}，样本很小，只是启发）
+${cases}
+
+=== SKILL ===
+${d.skill}`;
+  }
+
+  // ------------------------------------------------------------------ tools (the hcs commands, run in the page)
+  // hooks: log(text) for the activity line, onCase(id) / onAnalysis(label, scores) to update the readout panel.
+  function tools(H, hooks) {
+    const log = hooks.log || (() => {}), onCase = hooks.onCase || (() => {}), onAnalysis = hooks.onAnalysis || (() => {});
+    const f2 = x => (x == null ? null : +x.toFixed(2));
+    const lib = id => { const c = H.caseById[id]; if (!c) throw new Error(`未知案例 ${id}；可用：${Object.keys(H.caseById).join(", ")}`); return c; };
+    const target = (inp, verb) => {
+      if (inp.case_id) { const c = lib(inp.case_id); log(`${verb} ${c.name}`); onCase(c.id); return { id: c.id, label: c.name, scores: c.scores }; }
+      const errs = H.checkScores(inp.scores);
+      if (errs.length) throw new Error(errs.join("；"));
+      if (!Object.keys(inp.scores).length) throw new Error("scores 不能为空");
+      const label = inp.label || "本次分析";
+      log(`${verb}「${label}」（${Object.keys(inp.scores).length} 项指标）`);
+      onAnalysis(label, inp.scores);
+      return { id: "__analysis", label, scores: inp.scores };
+    };
+    const dimOut = p => Object.fromEntries(H.dims.filter(d => p[d]).map(d => [d, { name: H.data.dimensions[d].name, score: f2(p[d].score), coverage: `${p[d].n}/${p[d].n_total}`, avg_confidence: f2(p[d].weight) }]));
+    const scores = { type: "object", description: "新情境的评分 {指标id: {value: 0-3, confidence: high|medium|low}}", additionalProperties: { type: "object", properties: { value: { type: "integer", minimum: 0, maximum: 3 }, confidence: { type: "string", enum: ["high", "medium", "low"] } }, required: ["value"] } };
+    const obj = (properties, required = []) => ({ type: "object", properties, required });
+    return [
+      { name: "list_indicators", description: "列出指标（可按维度 D1–D7 过滤）", input_schema: obj({ dim: { type: "string" } }),
+        run: ({ dim }) => { log("查指标" + (dim ? " " + dim : "")); return H.data.indicators.filter(i => !dim || i.dim === dim).map(i => ({ id: i.id, name: i.name })); } },
+      { name: "get_indicator", description: "某项指标的机制、0–3 锚点、古代/现代代理变量与数据源", input_schema: obj({ id: { type: "string" } }, ["id"]),
+        run: ({ id }) => { const i = H.ind[id]; if (!i) throw new Error("未知指标 " + id); log("查指标 " + id); return i; } },
+      { name: "find_mechanisms", description: "按来源(shiji/zztj/world_wars/religion/technology)、指标 id、维度或关键词查找机制卡，返回摘要", input_schema: obj({ source: { type: "string" }, indicator: { type: "string" }, dim: { type: "string" }, query: { type: "string" } }),
+        run: a => { log("找机制卡 " + (a.indicator || a.dim || a.source || a.query || "全部")); return H.findMechanisms(a).map(m => ({ id: m.id, name: m.name, source: m.source, confidence: m.confidence, indicators: m.indicators })); } },
+      { name: "get_mechanisms", description: "取出机制卡全文：机制、引文、出处、信号、指标、案例、边界/反例、置信度（最多 8 张）", input_schema: obj({ ids: { type: "array", items: { type: "string" } } }, ["ids"]),
+        run: ({ ids }) => { const out = ids.slice(0, 8).map(id => H.mech[id]).filter(Boolean); if (!out.length) throw new Error("没有这些机制卡 id"); log("读机制卡 " + out.map(m => m.id).join(" ")); return out.map(m => ({ ...m, source_title: H.data.sources[m.source].title })); } },
+      { name: "list_cases", description: "案例库：id、名称、快照年、结局、核实状态", input_schema: obj({}),
+        run: () => { log("查案例库"); return H.data.cases.map(c => ({ id: c.id, name: c.name, snapshot_year: c.snapshot_year, outcome: c.outcome, status: c.status })); } },
+      { name: "get_case", description: "案例全文：逐项评分、证据、争议、存活机制", input_schema: obj({ id: { type: "string" } }, ["id"]),
+        run: ({ id }) => { const c = lib(id); log("读案例 " + c.name); return c; } },
+      { name: "score_case", description: "hcs case score：维度压力画像(0–3)、加权总压力、相位提示、被触发的机制卡。给 case_id，或给 scores+label 为新情境打分", input_schema: obj({ case_id: { type: "string" }, scores, label: { type: "string" } }),
+        run: inp => { const t = target(inp, "评分"); const p = H.profile(t.scores); return { label: t.label, dimensions: dimOut(p), overall: f2(p._overall), phase_hint: H.phaseHint(p), triggered_mechanisms: H.triggered(t.scores).slice(0, 12) }; } },
+      { name: "compare_case", description: "hcs case compare：在案例库中找指标画像最相似的案例及其结局（相似度 0–1，至少共享 3 个维度）", input_schema: obj({ case_id: { type: "string" }, scores, label: { type: "string" }, top: { type: "integer" }, threshold: { type: "number" } }),
+        run: inp => { const t = target(inp, "类比"); const r = H.compare(t.id, t.scores, inp.top || 5, inp.threshold ?? 0.75); return { label: t.label, library_n: r.library_n, matches: r.matches.map(m => ({ id: m.id, name: m.name, similarity: f2(m.sim), shared_dims: m.shared.length, outcome: m.outcome, years_to_outcome: m.years_to_outcome })), close_n: r.close_n, close_outcomes: r.close_outcomes, warning: "案例库样本很小，只是启发，不是基准率；请同时查看反例的机制差异。" }; } },
+      { name: "read_doc", description: "读取方法文档：coordinate-system（四轴判别规则）、analogy-checklist（参数变化清单）、evidence-tiers（证据分级）、functional-equivalence（古今功能等价）、research（理论与数据来源）", input_schema: obj({ name: { type: "string", enum: Object.keys(H.data.docs) } }, ["name"]),
+        run: ({ name }) => { const t = H.data.docs[name]; if (!t) throw new Error("没有这个文档"); log("读文档 " + name); return t; } }
+    ];
+  }
+
+  // Tool inputs stream eagerly, so the API no longer validates them: check them against the schema here.
+  function checkInput(schema, inp) {
+    if (!inp || typeof inp !== "object" || Array.isArray(inp)) return "输入不是对象";
+    for (const k of schema.required || []) if (!(k in inp)) return `缺少参数 ${k}`;
+    for (const [k, s] of Object.entries(schema.properties || {})) {
+      if (!(k in inp) || inp[k] == null) continue;
+      const v = inp[k];
+      const ok = s.type === "string" ? typeof v === "string" : s.type === "integer" ? Number.isInteger(v) : s.type === "number" ? typeof v === "number"
+        : s.type === "array" ? Array.isArray(v) : s.type === "object" ? typeof v === "object" && !Array.isArray(v) : true;
+      if (!ok) return `参数 ${k} 应为 ${s.type}`;
+      if (s.enum && !s.enum.includes(v)) return `参数 ${k} 必须是 ${s.enum.join("/")} 之一`;
+    }
+    return null;
+  }
+  const asText = r => (typeof r === "string" ? r : JSON.stringify(r));
+
+  async function runTool(t, use) {
+    const fail = msg => ({ type: "tool_result", tool_use_id: use.id, is_error: true, content: msg });
+    if (!t) return fail("未知工具 " + use.name);
+    const bad = checkInput(t.input_schema, use.input);
+    if (bad) return fail(JSON.stringify({ INVALID_INPUT: bad, input: use.input }));
+    try { return { type: "tool_result", tool_use_id: use.id, content: asText(await t.run(use.input)) }; }
+    catch (e) { return fail(String((e && e.message) || e)); }
+  }
+
+  // ------------------------------------------------------------------ inside claude.ai
+  async function runSample({ sample, system, msgs, tools: ts, tier, onText, signal }) {
+    const input = msgs.map((m, i) => ({ role: m.role, content: i === 0 ? system + "\n\n=== 用户问题 ===\n" + m.content : m.content }));
+    const r = await sample(input, {
+      modelTier: tier, cache: false, signal, onText: ({ text }) => onText(text),
+      tools: ts.map(t => ({ name: t.name, description: t.description, inputSchema: t.input_schema, execute: inp => { const bad = checkInput(t.input_schema, inp); if (bad) throw new Error(bad); return t.run(inp); } }))
+    });
+    return { text: r.text, note: r.truncated ? { text: "回答因长度被截断。" } : null };
+  }
+
+  // ------------------------------------------------------------------ with the visitor's API key
+  // After a mid-output fallback, blocks before the last `fallback` block are echoed back as text only
+  // (thinking and tool_use from the declined attempt are omitted); the fallback block stays in place.
+  function lastFallback(content) { let i = -1; content.forEach((b, j) => { if (b.type === "fallback") i = j; }); return i; }
+  function echoContent(content) {
+    const cut = lastFallback(content);
+    return cut < 0 ? content : content.filter((b, j) => j >= cut || b.type === "text");
+  }
+
+  // Manual streaming tool loop. `history` is the full API message list (append-only, thinking blocks included);
+  // it is never mutated: on success the extended list is returned, on any error the caller keeps the old one.
+  async function runSDK({ client, APIError, model, effort, fallback, system, history, tools: ts, onText, signal, maxRounds = 12 }) {
+    const defs = ts.map(t => ({ name: t.name, description: t.description, input_schema: t.input_schema, eager_input_streaming: true }));
+    const byName = Object.fromEntries(ts.map(t => [t.name, t]));
+    const messages = history.slice();
+    const usage = { input: 0, output: 0, cache_read: 0, cache_write: 0 };
+    let text = "", served = model, retries = 0;
+    for (let round = 0; round < maxRounds;) {
+      const params = { model, max_tokens: 64000, system, tools: defs, messages, output_config: { effort }, cache_control: { type: "ephemeral" } };
+      if (fallback) { params.betas = [FALLBACK_BETA]; params.fallbacks = "default"; }
+      const before = text;
+      const stream = client.beta.messages.stream(params, { signal });
+      stream.on("streamEvent", ev => {
+        if (ev.type === "content_block_start" && ev.content_block.type === "text" && text && !/\n\s*$/.test(text)) text += "\n\n";
+      });
+      stream.on("text", delta => { text += delta; onText(text); });
+      let msg;
+      try {
+        msg = await stream.finalMessage();
+        retries = 0;
+      } catch (e) {
+        // API errors (auth, rate limit, abort, network) go to the caller; an unparseable tool input is re-issued.
+        if ((APIError && e instanceof APIError) || retries++ >= 2) throw e;
+        text = before; onText(text);
+        continue;
+      }
+      const u = msg.usage || {};
+      usage.input += u.input_tokens || 0; usage.output += u.output_tokens || 0;
+      usage.cache_read += u.cache_read_input_tokens || 0; usage.cache_write += u.cache_creation_input_tokens || 0;
+      if (msg.model && msg.model !== model) served = msg.model; // a fallback model answered some part
+
+      if (msg.stop_reason === "refusal") return { text, messages: null, usage, served, note: { err: true, text: "Claude 拒绝回答这个请求。" } };
+      const content = echoContent(msg.content);
+      const uses = msg.content.slice(lastFallback(msg.content) + 1).filter(b => b.type === "tool_use");
+      if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content }); continue; }
+      if (uses.length && msg.stop_reason === "max_tokens") throw new Error("工具输入在 max_tokens 处被截断，请重试。");
+      messages.push({ role: "assistant", content });
+      if (!uses.length) return { text, messages, usage, served, note: msg.stop_reason === "max_tokens" ? { text: "回答因长度被截断。" } : null };
+
+      const results = [];
+      for (const use of uses) results.push(await runTool(byName[use.name], use));
+      messages.push({ role: "user", content: results }); // all results of one turn in one message
+      round++;
+    }
+    return { text, messages, usage, served, note: { text: `工具调用达到 ${maxRounds} 轮上限，回答可能不完整。` } };
+  }
+
+  const api = { MODELS, EFFORT, FALLBACK_BETA, preface, tools, checkInput, runTool, runSample, runSDK, echoContent };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.HCSAgent = api;
+})(typeof self !== "undefined" ? self : this);

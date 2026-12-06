@@ -56,9 +56,12 @@
 ```bash
 git clone https://github.com/ZhiwenZhong/history-coordinate-skill.git
 cd history-coordinate-skill
-pip install -e ".[dev]"
-pytest -q
+python3 -m venv .venv            # Homebrew 等受管 Python 不允许直接 pip install
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest -q
 ```
+
+之后用 `.venv/bin/hcs …`，或先 `source .venv/bin/activate` 再用 `hcs …`。
 
 作为 Claude Skill 使用：把仓库目录放入 Claude 的 skills 目录（例如 `~/.claude/skills/history-coordinate/`），或 `npx skills add ZhiwenZhong/history-coordinate-skill`。
 
@@ -77,7 +80,27 @@ hcs power data/examples/power_SYNTHETIC.csv  # CINC 相对实力指数（可直�
 hcs psi data/examples/psi_SYNTHETIC.csv --baseline 1960   # 结构-人口政治压力指数
 ```
 
-所有命令加 `--json` 输出机器可读结果。修改 `framework/mechanisms.yaml` 后运行 `hcs mechanisms --export-md framework/canon` 重新生成可读文档。
+所有命令加 `--json` 输出机器可读结果。
+
+### 网页界面
+
+**公开网站**：https://zhiwenzhong.github.io/history-coordinate-skill/ ——任何人都可以直接提问。网站没有服务器：访问者填入自己的 [Anthropic API key](https://console.anthropic.com/settings/keys)，key 只存在其浏览器里，只发送给 `api.anthropic.com`，费用计入访问者自己的账户。默认模型 Claude Opus 5.5，可换 Sonnet 5.5 / Haiku 5.5；「快速 / 标准 / 深入」对应 effort low / medium / high。
+
+页面把 `SKILL.md` 作为系统提示，并把 `hcs` 的查询、评分、类比移植为 Claude 可调用的工具；右侧面板实时显示维度压力、相似案例与被触发的机制卡。
+
+| 文件 | 作用 |
+|---|---|
+| `ui/index.html`、`ui/app.js` | 页面与界面逻辑 |
+| `ui/agent.js` | 系统提示、工具定义、两种运行方式（claude.ai 的 `sample`；官方 SDK + 访问者的 key） |
+| `ui/hcs.js` | 评分、相位、类比逻辑，与 Python 结果一致（`tests/test_ui.py` 校验） |
+| `ui/data.json` | 由 `ui/build.py` 从 `SKILL.md`、`framework/`、`cases/` 生成 |
+| `ui/vendor/anthropic-sdk-1.12.0.mjs` | 官方 `@anthropic-ai/sdk` 1.12.0 的浏览器打包（构建方法见 `ui/build.py`） |
+
+- 修改 `SKILL.md`、`framework/` 或 `cases/` 后运行 `.venv/bin/python ui/build.py`；推送到 `main` 后，GitHub Actions（`.github/workflows/pages.yml`）会跑测试并重新部署网站。
+- 公开网站的 `index.html` 带内容安全策略：脚本只来自本站和 cdnjs（带完整性校验），网络请求只能发往本站和 `api.anthropic.com`。
+- 本地预览：`.venv/bin/python ui/build.py --site _site && python3 -m http.server -d _site 8000`，打开 http://localhost:8000 。
+
+修改 `framework/mechanisms.yaml` 后运行 `hcs mechanisms --export-md framework/canon` 重新生成可读文档。
 
 示例（`hcs case compare cases/qing-1860.yaml`）：
 
