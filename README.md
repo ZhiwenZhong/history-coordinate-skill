@@ -86,10 +86,10 @@ hcs psi data/examples/psi_SYNTHETIC.csv --baseline 1960   # 结构-人口政治�
 
 **公开网站**：https://zhiwenzhong.github.io/history-coordinate-skill/ ——任何人都可以直接提问，站长和访问者都不付费：
 
-- **免费（默认）**：由 Google 的 Gemini 4 Hydrogen 回答，访问者不需要登录或 API key。请求经过一个小中继（`relay/`，Cloudflare Worker），中继保管站长的 Gemini 免费层 key，并把请求转给 Google。所有访问者共享每日免费额度，用完后页面会提示改用自己的 key。按 Google 免费层条款，问题可能被 Google 用于改进其产品，页面上有提示。
+- **免费（默认）**：由 Google 的 Gemini 4 Hydrogen 回答；它太忙或当天的免费额度用完时，自动改用 Gemini 3.8 Flash（每个模型的免费额度分开计算）。访问者不需要登录或 API key。请求经过一个小中继（`relay/`，Cloudflare Worker），中继保管站长的 Gemini 免费层 key，并把请求转给 Google。所有访问者共享每日免费额度，用完后页面会提示改用自己的 key。按 Google 免费层条款，问题可能被 Google 用于改进其产品，页面上有提示。
 - **自己的 Anthropic API key**：在「设置」中填入 [API key](https://console.anthropic.com/settings/keys)，由 Claude 回答（默认 Opus 5.5）。key 只存在浏览器里，只发送给 `api.anthropic.com`，费用计入访问者自己的账户。
 
-「快速 / 标准 / 深入」对应 effort low / medium / high（免费模式下为 low / medium / xhigh；若被拒绝，自动不带该参数重试）。
+「快速 / 标准 / 深入」对应 effort low / medium / high（免费模式下为 low / medium / xhigh，模型不支持的档位由中继降到它支持的最高一档；若被拒绝，自动不带该参数重试）。
 
 **联网搜索**（输入框下方的开关，默认打开）：模型遇到训练截止之后的事、最新数据或需要核实的事实时先搜索，并在回答中注明来源。
 
@@ -130,7 +130,7 @@ hcs psi data/examples/psi_SYNTHETIC.csv --baseline 1960   # 结构-人口政治�
 
 修改 `relay/worker.js` 后要在 `relay` 目录重新运行 `npx wrangler deploy`，中继才会更新（已设置的 key 会保留）。维基百科要求请求注明联系方式：中继会使用 `ALLOWED_ORIGINS` 中第一个 https 网址（本站），也可以在 `wrangler.toml` 的 `[vars]` 中设置 `CONTACT`。
 
-中继只接受 `relay/wrangler.toml` 中 `ALLOWED_ORIGINS` 列出的网址（本站和本地预览），并固定模型与输出上限。要增加别的免费模型，在 `relay/worker.js` 的 `MODELS` 里加一项，并先确认该服务的免费条款允许公开网站使用（例如 NVIDIA 的免费 API 只限原型开发）。
+中继只接受 `relay/wrangler.toml` 中 `ALLOWED_ORIGINS` 列出的网址（本站和本地预览），并固定模型与输出上限。要增加别的免费模型，在 `relay/worker.js` 的 `MODELS` 里加一项（第一项是默认模型，它太忙或额度用完时页面按顺序改用下一项），并先确认该服务的免费条款允许公开网站使用（例如 NVIDIA 的免费 API 只限原型开发）。
 
 修改 `framework/mechanisms.yaml` 后运行 `hcs mechanisms --export-md framework/canon` 重新生成可读文档。
 

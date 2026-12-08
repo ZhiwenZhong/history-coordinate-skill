@@ -5,19 +5,28 @@
 // Use free-tier keys with billing OFF, so the relay can never cost anything and abuse can at worst use up the
 // day's free quota. Only the site's own origins (ALLOWED_ORIGINS) are let through.
 // To offer another model, add an entry: its OpenAI-compatible chat completions URL, the secret holding its key,
-// and the reasoning_effort values it accepts (others are dropped). Check that the provider's free terms allow a
+// and the reasoning_effort values it accepts (a higher one is lowered to the highest it accepts; unknown ones are
+// dropped). The first entry is the default; the page switches to the next when one is busy or out of free quota
+// (each model has its own free quota). Check that the provider's free terms allow a
 // public site: NVIDIA's free API access, for one, is for prototyping only.
 //
 // POST /search {query} is the model's web search in free mode (Google's own search grounding is not on the free
 // tier). It searches the web with Tavily when the TAVILY_API_KEY secret is set (free plan: 1,000 searches a month,
 // no card), and Wikipedia otherwise, or when Tavily fails or its month is used up. Wikipedia asks for a contact in
 // the User-Agent: the CONTACT var, else the first https origin in ALLOWED_ORIGINS (the site).
+const GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 export const MODELS = {
-  "gemini-4-hydrogen": {
-    name: "Gemini 4 Hydrogen", secret: "GEMINI_API_KEY", efforts: ["low", "medium", "high", "xhigh"],
-    url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-  }
+  "gemini-4-hydrogen": { name: "Gemini 4 Hydrogen", secret: "GEMINI_API_KEY", efforts: ["low", "medium", "high", "xhigh"], url: GEMINI },
+  "gemini-3.8-flash": { name: "Gemini 3.8 Flash", secret: "GEMINI_API_KEY", efforts: ["low", "medium", "high"], url: GEMINI }
 };
+const EFFORTS = ["minimal", "low", "medium", "high", "xhigh"];
+// The requested effort, or the highest the model accepts below it; undefined for an unknown value.
+function effortFor(m, want) {
+  const i = EFFORTS.indexOf(want);
+  if (i < 0) return undefined;
+  for (let j = i; j >= 0; j--) if (m.efforts.includes(EFFORTS[j])) return EFFORTS[j];
+  return undefined;
+}
 const MAX_BODY = 1024 * 1024; // characters of request JSON
 const MAX_TOKENS = 32000;
 const MAX_TOOLS = 32;
@@ -110,7 +119,8 @@ export default {
       if (body.tools.length > MAX_TOOLS) return fail(400, "too many tools", h);
       out.tools = body.tools;
     }
-    if (m.efforts.includes(body.reasoning_effort)) out.reasoning_effort = body.reasoning_effort;
+    const effort = effortFor(m, body.reasoning_effort);
+    if (effort) out.reasoning_effort = effort;
 
     let up;
     try {

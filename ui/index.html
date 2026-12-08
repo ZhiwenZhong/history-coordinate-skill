@@ -350,7 +350,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
     <p>这个网站不收费。选择由哪个模型回答：</p>
     <fieldset>
       <legend>调用方式</legend>
-      <label class="opt"><input type="radio" name="prov" value="free"><span><b>免费</b><span id="freeoff" hidden>（暂不可用）</span>：Google 的 Gemini 4 Hydrogen，不需要登录或 API key。所有访问者共享每日免费额度。按 Google 免费层条款，问题可能被 Google 用于改进其产品，请不要输入隐私信息。</span></label>
+      <label class="opt"><input type="radio" name="prov" value="free"><span><b>免费</b><span id="freeoff" hidden>（暂不可用）</span>：Google 的 Gemini，默认 Gemini 4 Hydrogen；它太忙或当天额度用完时，自动改用另一个免费的 Gemini 模型。不需要登录或 API key。所有访问者共享每日免费额度。按 Google 免费层条款，问题可能被 Google 用于改进其产品，请不要输入隐私信息。</span></label>
       <label class="opt"><input type="radio" name="prov" value="key"><span><b>自己的 Anthropic API key</b>：使用 Claude。key 只保存在你的浏览器里，只发送给 <code>api.anthropic.com</code>，费用计入你自己的 Anthropic 账户。</span></label>
     </fieldset>
     <p class="fine">输入框下方的「联网搜索」默认打开：免费模式由本站的中继搜索；用自己的 key 时用 Claude 的网页搜索（每次约 $0.01，计入你的账户）。</p>

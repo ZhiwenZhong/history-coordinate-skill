@@ -36,6 +36,8 @@ const store = { get(k, s) { try { return (s || localStorage).getItem(k); } catch
                 del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} } };
 try { Object.assign(state, JSON.parse(store.get(KEY) || "{}")); } catch (e) {}
 if (!Array.isArray(state.fapi)) state.fapi = [];
+if (typeof state.fapiModel !== "string") state.fapiModel = state.fmodel; // the model whose turns fapi holds
+if (!state.spent || typeof state.spent !== "object") state.spent = {};  // free model id → when its daily quota resets
 if (!A.MODELS.some(m => m.id === state.model)) state.model = A.MODELS[0].id;
 const save = () => store.set(KEY, JSON.stringify(state));
 const apiKey = () => store.get(APIKEY, sessionStorage) || store.get(APIKEY) || "";
@@ -43,6 +45,22 @@ if (state.prov !== "key" && state.prov !== "free") state.prov = apiKey() ? "key"
 const freeOk = () => !!(freeModels && freeModels.length);
 const prov = () => (state.prov === "free" && freeOk() ? "free" : "key"); // free mode needs a working relay
 const free = () => mode === "web" && prov() === "free";
+// Free models in the order to try: the chosen one, then the others (each has its own free quota). A model whose
+// daily quota ran out is skipped until Google resets it (midnight Pacific time), unless every one has run out.
+const freeOrder = () => {
+  const list = freeModels || [], now = Date.now();
+  const first = list.find(x => x.id === state.fmodel) || list[0];
+  const all = first ? [first, ...list.filter(x => x !== first)] : [];
+  const fresh = all.filter(x => !(state.spent[x.id] > now));
+  return fresh.length ? fresh : all;
+};
+function nextPacificMidnight(now = Date.now()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(new Date(now));
+    const v = t => +((parts.find(p => p.type === t) || {}).value || 0);
+    return now - ((v("hour") % 24) * 3600 + v("minute") * 60 + v("second")) * 1000 + 86400000;
+  } catch (e) { return now + 6 * 3600000; }
+}
 // Web search: free mode needs a relay with POST /search; with a key, Claude's own web search. Not inside claude.ai.
 const webAvail = () => mode === "web" && (free() ? !!freeSearch : true);
 const webOn = () => state.web !== false && webAvail();
@@ -93,8 +111,8 @@ modeP.then(m => {
 function banner(t) { const b = $("banner"); b.textContent = t; b.hidden = !t; }
 function renderHow() {
   if (prov() === "free") {
-    const m = freeModels.find(x => x.id === state.fmodel);
-    $("how").textContent = `免费模式 · ${m.name} · Google 免费层：问题可能被用于改进其产品`;
+    const [m] = freeOrder(), chosen = freeModels.find(x => x.id === state.fmodel) || m;
+    $("how").textContent = `免费模式 · ${m.name}${m !== chosen ? `（${chosen.name} 今天的额度已用完）` : ""} · Google 免费层：问题可能被用于改进其产品`;
   } else {
     const m = A.MODELS.find(x => x.id === state.model);
     $("how").textContent = apiKey() ? `使用你的 API key · ${m.name}`
@@ -140,7 +158,7 @@ $("keyform").addEventListener("submit", e => {
     state.model = $("model").value;
   } else state.fmodel = $("model").value;
   state.prov = p;
-  if (prov() + ":" + state.fmodel !== was) { state.api = textHistory(); state.fapi = textHistory(); }
+  if (prov() + ":" + state.fmodel !== was) { state.api = textHistory(); state.fapi = textHistory(); state.fapiModel = state.fmodel; }
   save(); $("dlg").close(); renderHow(); banner("");
   if (pending && (p === "free" || k)) { const q = pending; pending = null; ask(q); }
 });
@@ -204,16 +222,29 @@ function addFoot(d, text, note, meta, sources) {
   c.onclick = () => navigator.clipboard.writeText(text).then(() => { c.textContent = "已复制"; setTimeout(() => c.textContent = "复制", 1500); }, () => { c.textContent = "无法复制"; });
   a.append(c); foot.append(a);
 }
-// The log follows new text only while the reader is at the bottom: scrolling up to read stops it, and a button
-// brings them back (and resumes following). Sending a question always goes to the bottom.
-let stick = true;
-const atBottom = () => { const l = $("log"); return l.scrollHeight - l.scrollTop - l.clientHeight < 48; };
+// The log follows new text only while the reader is at the bottom. Any move upwards (wheel or trackpad, however
+// small; touch; keys; the scrollbar) stops it at once; scrolling back to the very end, or the button, resumes it.
+// Sending a question always goes to the bottom.
+let stick = true, lastTop = 0, touchY = null;
+const logEl = $("log");
+const gap = () => logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight;
+const follow = on => { stick = on; $("jump").hidden = on; };
 const toBottom = force => {
   if (force) stick = true;
-  if (stick) { const l = $("log"); l.scrollTop = l.scrollHeight; }
+  if (stick) logEl.scrollTop = logEl.scrollHeight;
+  lastTop = logEl.scrollTop;
   $("jump").hidden = stick;
 };
-$("log").addEventListener("scroll", () => { stick = atBottom(); $("jump").hidden = stick; }, { passive: true });
+logEl.addEventListener("wheel", e => { if (e.deltaY < 0) follow(false); }, { passive: true });
+logEl.addEventListener("touchstart", e => { touchY = e.touches[0].clientY; }, { passive: true });
+logEl.addEventListener("touchmove", e => { if (touchY != null && e.touches[0].clientY > touchY + 2) follow(false); }, { passive: true });
+document.addEventListener("keydown", e => { if (["PageUp", "ArrowUp", "Home"].includes(e.key) && !e.target.closest("textarea,input,select")) follow(false); });
+logEl.addEventListener("scroll", () => {
+  const t = logEl.scrollTop;
+  if (t < lastTop - 1 && gap() > 2) follow(false);   // moved up (not just held at the end while the text re-renders)
+  else if (t > lastTop && gap() <= 4) follow(true); // back down at the very end
+  lastTop = t;
+}, { passive: true });
 $("jump").addEventListener("click", () => toBottom(true));
 
 function renderThread() {
@@ -236,18 +267,25 @@ async function relaySearch(query, signal) {
   return j;
 }
 
-// Free mode: errors from the relay or the model behind it (e.status is the HTTP status).
+// Free mode: what an error from the relay or the model behind it (e.status: the HTTP status) means. "daily": the
+// model's free quota for today is used up; "quota": a per-minute limit; "busy": overloaded or unavailable; null:
+// anything else (another model would not help).
+function quotaKind(e) {
+  if (!e || !e.relay) return null;
+  const all = `${e.code || ""} ${e.message || ""}`;
+  if (e.status === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(all)) return /per.?day|daily|PerDay|requests per day/i.test(all) ? "daily" : "quota";
+  if (e.status === 503 && /not set up/i.test(e.message || "")) return null;
+  if (e.status >= 500 || /UNAVAILABLE|overloaded|high demand/i.test(all)) return "busy";
+  return null;
+}
 function relayNote(e) {
-  const st = e.status, all = `${e.code || ""} ${e.message || ""}`;
-  if (st === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(all)) {
-    const daily = /per.?day|daily|PerDay|requests per day/i.test(all);
-    return daily ? { err: true, setup: "key", text: "今天的免费额度已经用完（所有访问者共享）。明天再来，或在「设置」中填入自己的 Anthropic API key。" }
-                 : { err: true, text: "免费额度暂时用完了（所有访问者共享，按分钟和按天计算）。请稍后再试，或在「设置」中填入自己的 Anthropic API key。" };
-  }
-  if (st === 403) return { err: true, text: "免费服务不接受来自这个网址的请求（中继的 ALLOWED_ORIGINS 里没有本站）。" };
-  if (st === 503 && /not set up/i.test(e.message || "")) return { err: true, text: "免费模型暂未配置：" + e.message };
-  if (st >= 500 || /UNAVAILABLE|overloaded|high demand/i.test(all)) return { err: true, text: "Google 的免费模型现在太忙（访问高峰，通常很快恢复）。请过一两分钟再问，或在「设置」中改用自己的 API key。" };
-  return { err: true, text: "免费模式出错：" + (e.message || st) };
+  const k = quotaKind(e);
+  if (k === "daily") return { err: true, setup: "key", text: "今天的免费额度已经用完（所有访问者共享）。明天再来，或在「设置」中填入自己的 Anthropic API key。" };
+  if (k === "quota") return { err: true, text: "免费额度暂时用完了（所有访问者共享，按分钟和按天计算）。请稍后再试，或在「设置」中填入自己的 Anthropic API key。" };
+  if (e.status === 403) return { err: true, text: "免费服务不接受来自这个网址的请求（中继的 ALLOWED_ORIGINS 里没有本站）。" };
+  if (e.status === 503 && /not set up/i.test(e.message || "")) return { err: true, text: "免费模型暂未配置：" + e.message };
+  if (k === "busy") return { err: true, text: "Google 的免费模型现在太忙（访问高峰，通常很快恢复）。请过一两分钟再问，或在「设置」中改用自己的 API key。" };
+  return { err: true, text: "免费模式出错：" + (e.message || e.status) };
 }
 
 function errNote(e, Anthropic, isFree) {
@@ -299,13 +337,30 @@ async function ask(q) {
       const r = await A.runSample({ sample, system, msgs: [...state.msgs, user], tools, tier: state.tier, onText, signal: ctrl.signal });
       text = r.text || text; note = r.note;
     } else if (isFree) {
-      const m = freeModels.find(x => x.id === state.fmodel);
-      const r = await A.runRelay({ url: relay + "/chat", model: m.id, effort: A.FREE_EFFORT[state.tier], system, history: [...state.fapi, user], tools, onText, signal: ctrl.signal,
-        onRetry: n => hooks.log(`${m.name} 繁忙，稍等后第 ${n} 次重试…`) });
+      // Busy or out of free quota: ask the next free model from the start (one quick retry first when there is
+      // one). A model sees its own earlier tool turns; another model gets the conversation as plain text.
+      const order = freeOrder();
+      let r = null, m = null, why = "";
+      for (let i = 0; !r; i++) {
+        m = order[i];
+        const next = order[i + 1];
+        const history = [...(state.fapiModel === m.id ? state.fapi : textHistory()), user];
+        try {
+          r = await A.runRelay({ url: relay + "/chat", model: m.id, effort: A.FREE_EFFORT[state.tier], system, history, tools, onText, signal,
+            retryDelays: next ? [2000] : [3000, 8000], onRetry: n => hooks.log(`${m.name} 繁忙，稍等后第 ${n} 次重试…`) });
+        } catch (e) {
+          const k = quotaKind(e);
+          if (k === "daily") { state.spent[m.id] = nextPacificMidnight(); save(); }
+          if (!next || !k || signal.aborted) throw e;
+          why = k === "busy" ? "太忙" : k === "daily" ? "今天的免费额度用完了" : "额度暂时用完了";
+          hooks.log(`${m.name} ${why}，改用 ${next.name}`);
+          onText("");
+        }
+      }
       text = r.text || text; note = r.note;
-      if (r.messages) state.fapi = r.messages;
+      if (r.messages) { state.fapi = r.messages; state.fapiModel = m.id; }
       const u = r.usage;
-      meta = `${m.name} · 免费模式` + (u.input || u.output ? ` · 输入 ${kfmt(u.input)} tokens · 输出 ${kfmt(u.output)}` : "");
+      meta = `${m.name}${why ? "（自动切换）" : ""} · 免费模式` + (u.input || u.output ? ` · 输入 ${kfmt(u.input)} tokens · 输出 ${kfmt(u.output)}` : "");
     } else {
       Anthropic = await sdk();
       const m = A.MODELS.find(x => x.id === state.model);
@@ -329,6 +384,7 @@ async function ask(q) {
   addFoot(el, text, note, meta, sources);
   state.msgs.push(user, { role: "assistant", content: text || "（无回答）", tools: toolLog, note, meta, ...(sources && sources.length ? { sources } : {}) });
   save(); busy = false; ctrl = null; setBusy(); toBottom();
+  if (mode === "web") renderHow();
   if (note && (note.key || note.setup === "key")) openSettings(null, "key");
 }
 function setBusy() {

@@ -29,6 +29,13 @@ const chat = { messages: [{ role: "user", content: "hi" }], tools: [{ type: "fun
   assert.strictEqual(u.body.reasoning_effort, "xhigh");
   await call("/chat", { body: { ...chat, reasoning_effort: "turbo" } });
   assert(!("reasoning_effort" in upstream.at(-1).body), "unknown effort values are dropped");
+  // the backup model: same key; an effort it does not accept is lowered to the highest it does
+  await call("/chat", { body: { ...chat, model: "gemini-3.8-flash", reasoning_effort: "xhigh" } });
+  assert.strictEqual(upstream.at(-1).body.model, "gemini-3.8-flash");
+  assert.strictEqual(upstream.at(-1).body.reasoning_effort, "high");
+  assert.strictEqual(upstream.at(-1).init.headers.Authorization, "Bearer test-key");
+  await call("/chat", { body: { ...chat, model: "gemini-3.8-flash", reasoning_effort: "minimal" } });
+  assert(!("reasoning_effort" in upstream.at(-1).body), "nothing lower to fall back to: dropped");
 }
 
 // refuses other origins, unknown models, bad bodies, and works only on /chat and /models
@@ -54,7 +61,7 @@ const chat = { messages: [{ role: "user", content: "hi" }], tools: [{ type: "fun
   assert.match(pre.headers.get("Access-Control-Allow-Methods"), /POST/);
   assert.strictEqual((await call("/chat", { method: "OPTIONS", origin: "https://evil.example" })).status, 403);
   const m = await (await call("/models", { method: "GET" })).json();
-  assert.deepStrictEqual(m, { models: [{ id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" }], search: "wikipedia" });
+  assert.deepStrictEqual(m, { models: [{ id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" }, { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" }], search: "wikipedia" });
   const none = { ALLOWED_ORIGINS: SITE };
   assert.deepStrictEqual(await (await call("/models", { method: "GET", e: none })).json(), { models: [], search: "wikipedia" });
   assert.strictEqual((await call("/chat", { body: chat, e: none })).status, 503);
