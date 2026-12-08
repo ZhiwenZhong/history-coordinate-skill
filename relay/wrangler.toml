@@ -7,4 +7,8 @@ compatibility_date = "2026-11-01"
 # Pages allowed to use the relay (comma-separated origins).
 ALLOWED_ORIGINS = "https://zhiwenzhong.github.io,http://localhost:8000,http://127.0.0.1:8000"
 
-# The Gemini API key is a secret, never in this file:  npx wrangler secret put GEMINI_API_KEY
+# Optional: the contact Wikipedia asks for in the User-Agent (default: the first https origin above).
+# CONTACT = "https://example.org/contact"
+
+# Keys are secrets, never in this file:  npx wrangler secret put GEMINI_API_KEY
+# Optional, to search the whole web instead of Wikipedia:  npx wrangler secret put TAVILY_API_KEY

@@ -91,6 +91,12 @@ hcs psi data/examples/psi_SYNTHETIC.csv --baseline 1960   # 结构-人口政治�
 
 「快速 / 标准 / 深入」对应 effort low / medium / high（免费模式下为 low / medium / xhigh；若被拒绝，自动不带该参数重试）。
 
+**联网搜索**（输入框下方的开关，默认打开）：模型遇到训练截止之后的事、最新数据或需要核实的事实时先搜索，并在回答中注明来源。
+
+- 免费模式：Gemini 免费层不含 Google 搜索，所以由中继代为搜索（`POST /search`）。默认搜索维基百科（中文问题搜中文维基）。配置了 Tavily key 时搜索全网，额度用完或出错时自动改用维基百科。
+- 自己的 key：使用 Claude 自带的网页搜索（每题最多 5 次，每次约 $0.01，计入访问者的账户）；回答下方列出引用的来源。组织关闭了网页搜索时自动不联网回答。
+- 在 claude.ai 里打开时不联网。
+
 页面把 `SKILL.md` 作为系统提示，并把 `hcs` 的查询、评分、类比移植为模型可调用的工具；右侧面板实时显示维度压力、相似案例与被触发的机制卡。
 
 | 文件 | 作用 |
@@ -100,7 +106,7 @@ hcs psi data/examples/psi_SYNTHETIC.csv --baseline 1960   # 结构-人口政治�
 | `ui/hcs.js` | 评分、相位、类比逻辑，与 Python 结果一致（`tests/test_ui.py` 校验） |
 | `ui/data.json` | 由 `ui/build.py` 从 `SKILL.md`、`framework/`、`cases/` 生成 |
 | `ui/config.json` | 免费模式中继的地址（`relay`）；留空则只有「自己的 key」一种方式 |
-| `relay/worker.js`、`relay/wrangler.toml` | 免费模式的中继（Cloudflare Worker） |
+| `relay/worker.js`、`relay/wrangler.toml` | 免费模式的中继（Cloudflare Worker）：转发 Gemini 请求，并负责联网搜索 |
 | `ui/vendor/anthropic-sdk-1.12.0.mjs` | 官方 `@anthropic-ai/sdk` 1.12.0 的浏览器打包（构建方法见 `ui/build.py`） |
 
 - 修改 `SKILL.md`、`framework/`、`cases/` 后运行 `.venv/bin/python ui/build.py`；推送到 `main` 后，GitHub Actions（`.github/workflows/pages.yml`）会跑测试并重新部署网站。
@@ -120,6 +126,9 @@ hcs psi data/examples/psi_SYNTHETIC.csv --baseline 1960   # 结构-人口政治�
    ```
 
 3. 把中继地址填进 `ui/config.json` 的 `relay`，提交并推送。打开 `https://hcs-relay.<你的子域>.workers.dev/models`，能看到 Gemini 4 Hydrogen 即说明 key 已生效。
+4. （可选）**搜索全网**：在 [Tavily](https://app.tavily.com) 注册（免费计划每月 1,000 次搜索，不需要信用卡），复制 API key，然后运行 `npx wrangler secret put TAVILY_API_KEY`。`/models` 里的 `"search"` 会从 `"wikipedia"` 变为 `"tavily"`。公开网站使用前请先阅读 Tavily 的服务条款。
+
+修改 `relay/worker.js` 后要在 `relay` 目录重新运行 `npx wrangler deploy`，中继才会更新（已设置的 key 会保留）。维基百科要求请求注明联系方式：中继会使用 `ALLOWED_ORIGINS` 中第一个 https 网址（本站），也可以在 `wrangler.toml` 的 `[vars]` 中设置 `CONTACT`。
 
 中继只接受 `relay/wrangler.toml` 中 `ALLOWED_ORIGINS` 列出的网址（本站和本地预览），并固定模型与输出上限。要增加别的免费模型，在 `relay/worker.js` 的 `MODELS` 里加一项，并先确认该服务的免费条款允许公开网站使用（例如 NVIDIA 的免费 API 只限原型开发）。
 

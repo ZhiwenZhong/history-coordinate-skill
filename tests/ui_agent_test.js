@@ -28,9 +28,10 @@ function fakeClient(script) {
               (handlers.streamEvent || []).forEach(f => f({ type: "content_block_start", content_block: { type: "text", text: "" } }));
               (handlers.text || []).forEach(f => f(b.text));
             }
+            (handlers.contentBlock || []).forEach(f => f(b));
           }
           return { model: step.model || params.model, content: step.content, stop_reason: step.stop,
-                   usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 } };
+                   usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0, ...step.usage } };
         }
       };
     } } }
@@ -47,6 +48,11 @@ async function main() {
   assert.strictEqual(A.preface(H), A.preface(H));
   for (const m of H.data.mechanisms) assert(A.preface(H).includes(m.id), m.id);
   assert(A.preface(H).includes("=== SKILL ==="));
+  // with web search: told to search (with today's date), not that it is offline; still deterministic
+  const pw = A.preface(H, { web: true, today: "2026-12-08" });
+  assert(pw.includes("web_search") && pw.includes("今天是 2026-12-08") && !pw.includes("你没有联网"));
+  assert(A.preface(H).includes("你没有联网") && !A.preface(H).includes("web_search"));
+  assert.strictEqual(pw, A.preface(H, { web: true, today: "2026-12-08" }));
 
   // schema checks on tool input
   const get = n => tools.find(t => t.name === n);
@@ -87,7 +93,9 @@ async function main() {
     assert.strictEqual(p.fallbacks, "default");
     assert.deepStrictEqual(p.betas, [A.FALLBACK_BETA]);
     assert(p.tools.every(t => t.eager_input_streaming === true));
+    assert(!p.tools.some(t => t.name === "web_search"), "no web search unless asked");
     assert.strictEqual(client.calls[1].messages.length, 3, "second call carries the tool result");
+    assert.deepStrictEqual([r.searches, r.sources, r.webOff], [0, [], false]);
   }
 
   // 2. no fallback parameters for a model without server-side fallback
@@ -150,6 +158,46 @@ async function main() {
   {
     const client = fakeClient([{ stop: "max_tokens", content: [{ type: "tool_use", id: "t", name: "list_cases", input: {} }] }]);
     await assert.rejects(A.runSDK({ ...base, client, history: [user] }), /max_tokens/);
+  }
+
+  // 8b. Claude's web search: the server tool is added; searches are reported; cited https pages come back once
+  //     each; search results are echoed unchanged; a long search turn (pause_turn) counts as a round
+  {
+    const searched = [];
+    const client = fakeClient([
+      { stop: "end_turn", usage: { server_tool_use: { web_search_requests: 2 } }, content: [
+        { type: "server_tool_use", id: "s1", name: "web_search", input: { query: "2026 关税" } },
+        { type: "web_search_tool_result", tool_use_id: "s1", content: [{ type: "web_search_result", url: "https://a.example/x", title: "A", encrypted_content: "E" }] },
+        { type: "text", text: "关税上升。", citations: [
+          { type: "web_search_result_location", url: "https://a.example/x", title: "A", cited_text: "…", encrypted_index: "I" },
+          { type: "web_search_result_location", url: "https://a.example/x", title: "A" },
+          { type: "web_search_result_location", url: "http://plain.example/", title: "B" }] }] }
+    ]);
+    const r = await A.runSDK({ ...base, client, history: [user], web: true, onSearch: q => searched.push(q) });
+    const ts = client.calls[0].tools;
+    assert.deepStrictEqual(ts.at(-1), A.WEB_SEARCH);
+    assert(ts.slice(0, -1).every(t => t.eager_input_streaming === true) && !("eager_input_streaming" in ts.at(-1)));
+    assert.deepStrictEqual(searched, ["2026 关税"]);
+    assert.strictEqual(r.searches, 2);
+    assert.deepStrictEqual(r.sources, [{ url: "https://a.example/x", title: "A" }]);
+    assert.strictEqual(r.messages[1].content[1].content[0].encrypted_content, "E");
+    assert.strictEqual(r.messages[1].content[2].citations[0].encrypted_index, "I");
+
+    const paused = () => ({ stop: "pause_turn", content: [{ type: "server_tool_use", id: "p", name: "web_search", input: { query: "q" } }] });
+    const r2 = await A.runSDK({ ...base, client: fakeClient([paused(), paused(), paused()]), history: [user], web: true, maxRounds: 3 });
+    assert.strictEqual(r2.messages.length, 4);
+    assert(/上限/.test(r2.note.text));
+  }
+
+  // 8c. web search turned off for the visitor's organization: asked again without it; other 400s still throw
+  {
+    const off = Object.assign(new APIError('400 {"type":"error","error":{"type":"invalid_request_error","message":"Web search is not enabled for this organization."}}'), { status: 400 });
+    const client = fakeClient([{ throw: off }, { stop: "end_turn", content: [{ type: "text", text: "ok" }] }]);
+    const r = await A.runSDK({ ...base, client, history: [user], web: true });
+    assert(r.webOff && r.text === "ok");
+    assert(client.calls[0].tools.some(t => t.name === "web_search") && !client.calls[1].tools.some(t => t.name === "web_search"));
+    const other = Object.assign(new APIError("400 messages.1: bad block"), { status: 400 });
+    await assert.rejects(A.runSDK({ ...base, client: fakeClient([{ throw: other }]), history: [user], web: true }), APIError);
   }
 
   // 9. the sample (claude.ai) path: system prompt goes into the first user message, tools are wrapped
@@ -278,6 +326,32 @@ async function main() {
     r = await A.runRelay({ ...rbase, fetch: fakeFetch([[chunk({}, "content_filter")]]), history: [user] });
     assert(r.messages === null && /安全/.test(r.note.text));
     await assert.rejects(A.runRelay({ ...rbase, fetch: fakeFetch([[chunk({ tool_calls: [{ index: 0, id: "t", function: { name: "list_cases", arguments: "{" } }] }, "length")]]), history: [user] }), /截断/);
+  }
+
+  // 14. free mode's web_search tool: present only with a searcher; it searches, logs, and its results (or its
+  //     failure, as an ERROR result) go back to the model
+  {
+    assert(!tools.some(t => t.name === "web_search"));
+    const asked = [], wlog = [];
+    const page = { title: "明末民变", url: "https://zh.wikipedia.org/wiki/A", text: "……" };
+    const wt = A.tools(H, { log: t => wlog.push(t) }, { search: async q => { asked.push(q); return { provider: "wikipedia", results: [page] }; }, source: "维基百科" });
+    const ws = wt.find(t => t.name === "web_search");
+    assert(ws.description.includes("维基百科"));
+    const f = fakeFetch([
+      [chunk({ tool_calls: [{ index: 0, id: "w1", type: "function", function: { name: "web_search", arguments: '{"query":" 明末民变 "}' } }] }, "tool_calls")],
+      [chunk({ content: "见 [维基百科](https://zh.wikipedia.org/wiki/A)。" }, "stop")]
+    ]);
+    const r = await A.runRelay({ ...rbase, tools: wt, fetch: f, history: [user] });
+    assert.deepStrictEqual(asked, ["明末民变"]);
+    assert(wlog.includes("联网搜索「明末民变」"));
+    assert.deepStrictEqual(JSON.parse(r.messages[2].content).results, [page]);
+    assert(f.calls[0].body.tools.some(t => t.function.name === "web_search"));
+    const broken = A.tools(H, {}, { search: async () => { throw new Error("搜索失败：HTTP 502"); } });
+    const r2 = await A.runRelay({ ...rbase, tools: broken, history: [user], fetch: fakeFetch([
+      [chunk({ tool_calls: [{ index: 0, id: "w2", type: "function", function: { name: "web_search", arguments: '{"query":"x"}' } }] }, "tool_calls")],
+      [chunk({ content: "没搜到，标注未核实。" }, "stop")]]) });
+    assert.strictEqual(r2.messages[2].content, "ERROR: 搜索失败：HTTP 502");
+    assert.strictEqual(r2.text, "没搜到，标注未核实。");
   }
 
   console.log("ui/agent.js: all checks passed");

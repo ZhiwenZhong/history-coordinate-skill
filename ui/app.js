@@ -4,7 +4,9 @@
      · free (default, when config.json names a relay): Gemini 4 Hydrogen through the site's relay
        (relay/worker.js), which holds a free-tier key; the visitor needs no key and no sign-in;
      · their own Anthropic API key, kept in their browser and sent only to api.anthropic.com
-       by the official SDK (ui/vendor/). */
+       by the official SDK (ui/vendor/).
+   Web search is on by default outside claude.ai: in free mode the relay searches (POST /search), with a key
+   Claude's own web search is used. */
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -25,8 +27,10 @@ const A = window.HCSAgent;
 
 let H = null, mode = null, sample = null, busy = false, ctrl = null, pending = null, sdkP = null;
 let relay = "", freeModels = null; // the relay's base URL (config.json) and the models it offers (GET /models)
+let freeSearch = ""; // what the relay's POST /search uses: "tavily" | "wikipedia"; "" for a relay without search
 // api: Anthropic-format history (own key); fapi: OpenAI-format history (free mode). prov: "free" | "key".
-let state = { msgs: [], api: [], fapi: [], prov: "free", tier: "complex", model: A.MODELS[0].id, fmodel: A.FREE_MODEL, analysis: null, pick: null };
+// web: search the web (on by default; the switch under the question box).
+let state = { msgs: [], api: [], fapi: [], prov: "free", tier: "complex", web: true, model: A.MODELS[0].id, fmodel: A.FREE_MODEL, analysis: null, pick: null };
 const store = { get(k, s) { try { return (s || localStorage).getItem(k); } catch (e) { return null; } },
                 set(k, v, s) { try { (s || localStorage).setItem(k, v); } catch (e) {} },
                 del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} } };
@@ -39,6 +43,10 @@ if (state.prov !== "key" && state.prov !== "free") state.prov = apiKey() ? "key"
 const freeOk = () => !!(freeModels && freeModels.length);
 const prov = () => (state.prov === "free" && freeOk() ? "free" : "key"); // free mode needs a working relay
 const free = () => mode === "web" && prov() === "free";
+// Web search: free mode needs a relay with POST /search; with a key, Claude's own web search. Not inside claude.ai.
+const webAvail = () => mode === "web" && (free() ? !!freeSearch : true);
+const webOn = () => state.web !== false && webAvail();
+const SEARCH_NAME = { tavily: "网页", wikipedia: "维基百科" };
 // The conversation so far as plain text turns, for a provider or model that has not seen it (after switching).
 const textHistory = () => {
   const out = [];
@@ -66,7 +74,10 @@ const freeP = modeP.then(async m => {
     relay = typeof c.relay === "string" ? c.relay.trim().replace(/\/+$/, "") : "";
     if (!relay) return [];
     const r = await fetch(relay + "/models");
-    return r.ok ? ((await r.json()).models || []).filter(x => x && x.id && x.name) : [];
+    if (!r.ok) return [];
+    const j = await r.json();
+    freeSearch = SEARCH_NAME[j.search] ? j.search : "";
+    return (j.models || []).filter(x => x && x.id && x.name);
   } catch (e) { return []; }
 }).then(ms => {
   freeModels = ms;
@@ -89,6 +100,11 @@ function renderHow() {
     $("how").textContent = apiKey() ? `使用你的 API key · ${m.name}`
       : state.prov === "free" ? "免费模式暂不可用。可以在「设置」中填入自己的 Anthropic API key。" : "需要你自己的 Anthropic API key：点「设置」。";
   }
+  const w = $("web");
+  w.hidden = !webAvail();
+  w.setAttribute("aria-pressed", String(webOn()));
+  w.title = free() ? `由本站的中继搜索${SEARCH_NAME[freeSearch] || ""}` : "Claude 的网页搜索：每次约 $0.01，计入你的 API 账户";
+  $("hint").textContent = webOn() ? "Enter 发送，Shift+Enter 换行。" : "Enter 发送，Shift+Enter 换行。不联网：当下数据会标注「未核实」。";
 }
 
 // ---------------------------------------------------------------- settings
@@ -161,13 +177,25 @@ function addMsg(role, text, extra = {}) {
   if (role === "user") body.textContent = text;
   else { body.classList.add("md"); renderMd(body, text); }
   (extra.tools || []).forEach(t => { const x = document.createElement("div"); x.textContent = "· " + t; tl.append(x); });
-  if (role !== "user" && !extra.pending) addFoot(d, text, extra.note, extra.meta);
+  if (role !== "user" && !extra.pending) addFoot(d, text, extra.note, extra.meta, extra.sources);
   $("thread").append(d);
   return d;
 }
-function addFoot(d, text, note, meta) {
+// sources: the pages Claude's web search answer cites ([{url, title}], https only), shown under the answer.
+function addFoot(d, text, note, meta, sources) {
   const foot = d.querySelector(".foot");
   foot.innerHTML = "";
+  const src = (sources || []).filter(s => /^https:\/\//.test(s.url || ""));
+  if (src.length) {
+    const n = document.createElement("div"); n.className = "src"; n.append("来源：");
+    src.forEach((s, i) => {
+      if (i) n.append(" · ");
+      const a = document.createElement("a"); a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      let host = s.url; try { host = new URL(s.url).hostname.replace(/^www\./, ""); } catch (e) {}
+      a.textContent = s.title || host; a.title = host; n.append(a);
+    });
+    foot.append(n);
+  }
   if (note) { const n = document.createElement("div"); n.className = "note" + (note.err ? " err" : ""); n.textContent = note.text; foot.append(n); }
   if (meta) { const n = document.createElement("div"); n.className = "note"; n.textContent = meta; foot.append(n); }
   if (!text) return;
@@ -176,17 +204,37 @@ function addFoot(d, text, note, meta) {
   c.onclick = () => navigator.clipboard.writeText(text).then(() => { c.textContent = "已复制"; setTimeout(() => c.textContent = "复制", 1500); }, () => { c.textContent = "无法复制"; });
   a.append(c); foot.append(a);
 }
-const toBottom = () => { const l = $("log"); l.scrollTop = l.scrollHeight; };
+// The log follows new text only while the reader is at the bottom: scrolling up to read stops it, and a button
+// brings them back (and resumes following). Sending a question always goes to the bottom.
+let stick = true;
+const atBottom = () => { const l = $("log"); return l.scrollHeight - l.scrollTop - l.clientHeight < 48; };
+const toBottom = force => {
+  if (force) stick = true;
+  if (stick) { const l = $("log"); l.scrollTop = l.scrollHeight; }
+  $("jump").hidden = stick;
+};
+$("log").addEventListener("scroll", () => { stick = atBottom(); $("jump").hidden = stick; }, { passive: true });
+$("jump").addEventListener("click", () => toBottom(true));
 
 function renderThread() {
   [...$("thread").querySelectorAll(".msg")].forEach(n => n.remove());
   $("empty").hidden = state.msgs.length > 0;
-  for (const m of state.msgs) addMsg(m.role, m.content, { tools: m.tools, note: m.note, meta: m.meta });
-  toBottom();
+  for (const m of state.msgs) addMsg(m.role, m.content, { tools: m.tools, note: m.note, meta: m.meta, sources: m.sources });
+  toBottom(true);
 }
 
 // ---------------------------------------------------------------- ask
 function sdk() { return sdkP || (sdkP = import(SDK_URL).then(m => m.default)); }
+const today = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+
+// Free mode's web search: the relay searches (Tavily or Wikipedia) and returns titles, links and extracts.
+async function relaySearch(query, signal) {
+  const r = await fetch(relay + "/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }), signal });
+  let j = null;
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok || !j) throw new Error("搜索失败：" + ((j && j.error && j.error.message) || `HTTP ${r.status}`));
+  return j;
+}
 
 // Free mode: errors from the relay or the model behind it (e.status is the HTTP status).
 function relayNote(e) {
@@ -232,9 +280,10 @@ async function ask(q) {
   addMsg("user", q);
   const toolLog = [];
   const el = addMsg("assistant", "", { pending: true });
+  toBottom(true);
   const body = el.querySelector(".body"), tl = el.querySelector(".tools");
   body.innerHTML = '<span class="note dots">正在定坐标</span>';
-  let text = "", raf = 0, note = null, meta = null, Anthropic = null;
+  let text = "", raf = 0, note = null, meta = null, sources = null, Anthropic = null;
   const onText = t => { text = t; if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderMd(body, text || "…"); toBottom(); }); };
   const hooks = {
     log: t => { toolLog.push(t); const x = document.createElement("div"); x.textContent = "· " + t; tl.append(x); toBottom(); },
@@ -242,8 +291,10 @@ async function ask(q) {
     onAnalysis: (label, scores) => { state.analysis = { label, scores }; setPick("__analysis"); }
   };
   ctrl = new AbortController();
+  const web = webOn(), signal = ctrl.signal;
   try {
-    const system = A.preface(H), tools = A.tools(H, hooks);
+    const system = A.preface(H, { web, today: web ? today() : "" });
+    const tools = A.tools(H, hooks, web && isFree ? { search: q => relaySearch(q, signal), source: SEARCH_NAME[freeSearch] } : {});
     if (mode === "claude") {
       const r = await A.runSample({ sample, system, msgs: [...state.msgs, user], tools, tier: state.tier, onText, signal: ctrl.signal });
       text = r.text || text; note = r.note;
@@ -260,12 +311,14 @@ async function ask(q) {
       const m = A.MODELS.find(x => x.id === state.model);
       const client = new Anthropic({ apiKey: apiKey(), dangerouslyAllowBrowser: true });
       const r = await A.runSDK({ client, APIError: Anthropic.APIError, model: m.id, effort: A.EFFORT[state.tier], fallback: m.fallback,
-        system, history: [...state.api, user], tools, onText, signal: ctrl.signal });
-      text = r.text || text; note = r.note;
+        system, history: [...state.api, user], tools, onText, signal, web, onSearch: q => hooks.log(`联网搜索「${q}」`) });
+      text = r.text || text; note = r.note || (r.webOff ? { text: "你的 Anthropic 组织关闭了网页搜索，这次没有联网。" } : null);
+      sources = r.sources;
       if (r.messages) state.api = r.messages;
       const served = (A.MODELS.find(x => x.id === r.served) || { name: r.served }).name;
       const u = r.usage;
-      meta = `${served}${r.served !== m.id ? "（回退）" : ""} · 输入 ${kfmt(u.input + u.cache_read + u.cache_write)} tokens（缓存读取 ${kfmt(u.cache_read)}）· 输出 ${kfmt(u.output)}`;
+      meta = `${served}${r.served !== m.id ? "（回退）" : ""} · 输入 ${kfmt(u.input + u.cache_read + u.cache_write)} tokens（缓存读取 ${kfmt(u.cache_read)}）· 输出 ${kfmt(u.output)}` +
+        (r.searches ? ` · 搜索 ${r.searches} 次` : "");
     }
   } catch (e) {
     text = (e && e.text) || text;
@@ -273,8 +326,8 @@ async function ask(q) {
   }
   cancelAnimationFrame(raf);
   if (text) renderMd(body, text); else body.innerHTML = "";
-  addFoot(el, text, note, meta);
-  state.msgs.push(user, { role: "assistant", content: text || "（无回答）", tools: toolLog, note, meta });
+  addFoot(el, text, note, meta, sources);
+  state.msgs.push(user, { role: "assistant", content: text || "（无回答）", tools: toolLog, note, meta, ...(sources && sources.length ? { sources } : {}) });
   save(); busy = false; ctrl = null; setBusy(); toBottom();
   if (note && (note.key || note.setup === "key")) openSettings(null, "key");
 }
@@ -357,6 +410,7 @@ $("form").addEventListener("submit", e => { e.preventDefault(); if (busy) { if (
 $("q").addEventListener("input", grow);
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $("form").requestSubmit(); } });
 $("depth").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.tier = b.dataset.tier; save(); syncDepth(); });
+$("web").addEventListener("click", () => { state.web = state.web === false; save(); renderHow(); });
 $("reset").addEventListener("click", () => { state.msgs = []; state.api = []; state.fapi = []; save(); renderThread(); $("q").focus(); });
 $("sugg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) ask(b.textContent); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-mech]"); if (b && H) showMech(b.dataset.mech); });

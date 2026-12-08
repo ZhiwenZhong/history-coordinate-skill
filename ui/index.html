@@ -75,7 +75,17 @@ h1{font:700 clamp(30px,4vw,40px)/1.05 var(--serif);letter-spacing:-.02em;margin:
 .acts button{min-height:32px;font-size:13px;padding:0 10px;border:1px solid var(--rule);background:var(--bg);border-radius:6px;color:var(--muted)}
 .dots::after{content:"…";animation:blink 1.2s steps(3) infinite}
 @keyframes blink{50%{opacity:.2}}
-.composer{border-top:1px solid var(--rule);padding:12px max(4vw,16px) 14px}
+.composer{border-top:1px solid var(--rule);padding:12px max(4vw,16px) 14px;position:relative}
+.jump{position:absolute;left:50%;top:-50px;transform:translateX(-50%);z-index:2;min-height:36px;padding:0 16px;border:1px solid var(--rule);border-radius:18px;background:var(--bg);color:var(--ink);font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.jump:hover{border-color:var(--ink)}
+.jump[hidden]{display:none}
+.tog{border:1px solid var(--rule);border-radius:6px;background:none;min-height:30px;padding:0 10px;font-size:13px;color:var(--muted)}
+.tog::before{content:"○ "}
+.tog[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tog[aria-pressed=true]::before{content:"● "}
+.tog[hidden]{display:none}
+.src{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.7}
+.src a{color:var(--tool)}
 .box{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:10px;align-items:end}
 textarea{width:100%;min-height:52px;max-height:200px;resize:none;font-size:16px;line-height:1.5;padding:13px 14px;border:1.5px solid var(--rule);border-radius:8px;background:var(--bg)}
 textarea:focus{border-color:var(--ink);outline:none}
@@ -182,6 +192,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
       </div>
     </div>
     <form class="composer" id="form">
+      <button type="button" class="jump" id="jump" hidden>↓ 回到最新</button>
       <div class="col">
         <div class="banner" id="banner" hidden></div>
         <div class="box">
@@ -194,8 +205,9 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
             <button type="button" data-tier="default" aria-pressed="false">标准</button>
             <button type="button" data-tier="complex" aria-pressed="true">深入</button>
           </span>
+          <button type="button" class="tog" id="web" aria-pressed="true" hidden>联网搜索</button>
           <span id="how"></span>
-          <span class="hint">Enter 发送，Shift+Enter 换行。不联网：当下数据会标注「未核实」。</span>
+          <span class="hint" id="hint">Enter 发送，Shift+Enter 换行。不联网：当下数据会标注「未核实」。</span>
         </div>
       </div>
     </form>
@@ -226,6 +238,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
       <label class="opt"><input type="radio" name="prov" value="free"><span><b>免费</b><span id="freeoff" hidden>（暂不可用）</span>：Google 的 Gemini 4 Hydrogen，不需要登录或 API key。所有访问者共享每日免费额度。按 Google 免费层条款，问题可能被 Google 用于改进其产品，请不要输入隐私信息。</span></label>
       <label class="opt"><input type="radio" name="prov" value="key"><span><b>自己的 Anthropic API key</b>：使用 Claude。key 只保存在你的浏览器里，只发送给 <code>api.anthropic.com</code>，费用计入你自己的 Anthropic 账户。</span></label>
     </fieldset>
+    <p class="fine">输入框下方的「联网搜索」默认打开：免费模式由本站的中继搜索；用自己的 key 时用 Claude 的网页搜索（每次约 $0.01，计入你的账户）。</p>
     <label for="model">模型</label>
     <select id="model"></select>
     <div id="keybox">
