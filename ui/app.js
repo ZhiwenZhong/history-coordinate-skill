@@ -287,8 +287,8 @@ async function ask(q) {
   const onText = t => { text = t; if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderMd(body, text || "…"); toBottom(); }); };
   const hooks = {
     log: t => { toolLog.push(t); const x = document.createElement("div"); x.textContent = "· " + t; tl.append(x); toBottom(); },
-    onCase: id => setPick(id),
-    onAnalysis: (label, scores) => { state.analysis = { label, scores }; setPick("__analysis"); }
+    onCase: id => { setPick(id); showReading(); },
+    onAnalysis: (label, scores) => { state.analysis = { label, scores }; setPick("__analysis"); showReading(); }
   };
   ctrl = new AbortController();
   const web = webOn(), signal = ctrl.signal;
@@ -370,7 +370,8 @@ function renderReading() {
     <div class="lbl">七个维度的压力（0–3 · 覆盖指标数）</div><div class="bars">${bars}</div>
     <div class="lbl">最相似的历史案例（案例库 n=${r.library_n}）</div>${an}
     <p class="small gap">样本很小：只是启发，不是基准率。请看反例的机制差异。</p>
-    <div class="lbl">被触发的机制卡（相关指标 ≥ 2）${trig.length > 10 ? `：前 10 / ${trig.length}` : ""}</div><div class="chips">${chips}</div>`;
+    <div class="lbl">被触发的机制卡（相关指标 ≥ 2）${trig.length > 10 ? `：前 10 / ${trig.length}` : ""}</div><div class="chips">${chips}</div>
+    <p class="gap"><button type="button" class="lnk" data-guide="g-read">这些数字怎么读？</button></p>`;
 }
 
 // ---------------------------------------------------------------- panel: mechanism cards
@@ -399,7 +400,15 @@ function renderSrc() {
   $("srcf").innerHTML = items.map(([k, t]) => `<button type="button" class="chip" data-src="${esc(k)}" aria-pressed="${k === srcFilter}">${esc(t)}</button>`).join("");
 }
 function tab(which) {
-  for (const [t, p] of [["read", "p-read"], ["mech", "p-mech"]]) { $("t-" + t).setAttribute("aria-selected", t === which); $(p).hidden = t !== which; }
+  for (const t of ["guide", "read", "mech"]) { $("t-" + t).setAttribute("aria-selected", t === which); $("p-" + t).hidden = t !== which; }
+}
+// When an answer scores something, show the readings (unless the reader is browsing the cards).
+const showReading = () => { if (!$("p-guide").hidden) tab("read"); };
+// The guide, scrolled to a section (an element id) or to the top.
+function showGuide(at) {
+  tab("guide"); openPanel(true);
+  const pane = $("p-guide"), el = at && $(at);
+  pane.scrollTop = el ? pane.scrollTop + el.getBoundingClientRect().top - pane.getBoundingClientRect().top - 8 : 0;
 }
 function openPanel(on) { $("panel").classList.toggle("open", on); }
 
@@ -414,6 +423,13 @@ $("web").addEventListener("click", () => { state.web = state.web === false; save
 $("reset").addEventListener("click", () => { state.msgs = []; state.api = []; state.fapi = []; save(); renderThread(); $("q").focus(); });
 $("sugg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) ask(b.textContent); });
 document.addEventListener("click", e => { const b = e.target.closest("[data-mech]"); if (b && H) showMech(b.dataset.mech); });
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-guide]");
+  if (g) showGuide(g.dataset.guide);
+  const p = e.target.closest("[data-pick]");
+  if (p && H && H.caseById[p.dataset.pick]) { setPick(p.dataset.pick); tab("read"); $("p-read").scrollTop = 0; }
+});
+$("t-guide").addEventListener("click", () => tab("guide"));
 $("t-read").addEventListener("click", () => tab("read"));
 $("t-mech").addEventListener("click", () => tab("mech"));
 $("openPanel").addEventListener("click", () => openPanel(true));
@@ -426,6 +442,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("dlg").
 // ---------------------------------------------------------------- boot
 $("sugg").innerHTML = SUGG.map(s => `<button type="button">${esc(s)}</button>`).join("");
 syncDepth();
+tab(state.msgs.length ? "read" : "guide"); // first visit: the guide; returning: the readings
 fetch("data.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(data => {
   H = HCSLib.make(data);
   const prov = data.cases.filter(c => c.status !== "verified").length;

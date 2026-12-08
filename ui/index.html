@@ -139,6 +139,27 @@ details.card[open] summary{font-weight:700}
 .cb .k{color:var(--pmuted);font-size:13px}
 .cb ul{margin:0 0 8px;padding-left:1.2em}
 .gap{margin-top:8px}
+.guide{font-size:14px;line-height:1.65}
+.guide h2{font:700 18px/1.35 var(--serif);margin:26px 0 8px}
+.guide h2:first-child{margin-top:2px}
+.guide h3{font:700 15px/1.35 var(--serif);margin:0}
+.guide p{margin:0 0 8px}
+.guide .why{font-size:13px;color:var(--pmuted)}
+.guide .qq{color:var(--bar);margin:2px 0 6px}
+.axis{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid rgba(255,255,255,.14)}
+.ax{font:700 30px/1 var(--serif);color:var(--bar);padding-top:2px}
+.vals{list-style:none;padding:0;margin:0 0 8px}
+.vals li{margin:3px 0}
+.dims li{padding-left:.9em;text-indent:-.9em}
+.ex{border:1px solid rgba(255,255,255,.24);border-radius:6px;padding:10px 12px;margin-top:6px}
+.ex p{margin:4px 0 2px}
+.lnk{background:none;border:0;padding:0;min-height:32px;color:var(--bar);font-size:13px;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.steps{padding-left:1.4em;margin:0 0 8px}
+.steps li{margin:5px 0}
+.readhow{margin:0}
+.readhow dt{font-weight:700;margin-top:10px}
+.readhow dd{margin:2px 0 0;color:var(--pmuted);font-size:13px}
+.howto{background:none;border:0;padding:0;color:var(--tool);font-size:14px;text-decoration:underline;text-underline-offset:3px;text-align:left;min-height:32px}
 #settings[hidden]{display:none}
 dialog{border:0;border-radius:10px;padding:0;width:min(480px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(10,20,30,.5)}
@@ -186,6 +207,7 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
       <div class="col" id="thread">
         <div class="empty" id="empty">
           <p>问一个关于王朝或国家兴衰、制度运转、大国博弈、宏观风险与个人对冲的问题。回答会先给坐标 (T, L, P, F)，再调用机制卡、同构案例与反例，最后分层给出结论与「会推翻本判断的证据」。</p>
+          <p><button type="button" class="howto" data-guide="">第一次用？先看看四个坐标是什么、提问后会发生什么 →</button></p>
           <p class="meta" id="libmeta">载入数据中…</p>
           <div class="sugg" id="sugg"></div>
         </div>
@@ -212,13 +234,106 @@ dialog::backdrop{background:rgba(10,20,30,.5)}
       </div>
     </form>
   </main>
-  <aside id="panel" aria-label="坐标读数与机制卡">
+  <aside id="panel" aria-label="说明、坐标读数与机制卡">
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" id="t-read" aria-selected="true" aria-controls="p-read">坐标读数</button>
+      <button type="button" role="tab" id="t-guide" aria-selected="true" aria-controls="p-guide">说明</button>
+      <button type="button" role="tab" id="t-read" aria-selected="false" aria-controls="p-read">坐标读数</button>
       <button type="button" role="tab" id="t-mech" aria-selected="false" aria-controls="p-mech">机制卡</button>
       <button type="button" id="closePanel" aria-label="关闭">×</button>
     </div>
-    <section class="pane" id="p-read" role="tabpanel">
+    <section class="pane guide" id="p-guide" role="tabpanel">
+      <h2>这是什么</h2>
+      <p>一种分析问题的方法：先把问题放进「历史坐标系」里定位，再拿历史上反复出现的机制和案例来对照，最后给出分层、带把握程度的判断。它讲机制和概率，不预言某年某月会发生什么。</p>
+      <p class="why">适合问：王朝或国家的兴衰、制度怎样运转、大国博弈、宏观风险与个人如何分散风险。</p>
+
+      <h2>四个坐标 (T, L, P, F)</h2>
+      <p class="why">每个回答的第一步都是先定这四个坐标。坐标定错了，后面的类比就会跟着错。</p>
+      <div class="axis">
+        <div class="ax" aria-hidden="true">T</div>
+        <div>
+          <h3>T · 时间尺度</h3>
+          <p class="qq">这件事要多长时间才看得出来？</p>
+          <ul class="vals">
+            <li><b>事件</b>（5 年内）：一场战役、一次政变、一轮关税</li>
+            <li><b>局势</b>（5–80 年）：债务周期、一代精英的兴替</li>
+            <li><b>结构</b>（百年以上）：人口与土地、能源、地理</li>
+          </ul>
+          <p class="why">判别：五年后回头看，它只是一个数据点 → 事件；它改变了一条曲线的斜率 → 局势；它改变了曲线的形状 → 结构。这根轴防止把新闻当成大势，或者用周期去算具体日期。</p>
+        </div>
+      </div>
+      <div class="axis">
+        <div class="ax" aria-hidden="true">L</div>
+        <div>
+          <h3>L · 系统层级</h3>
+          <p class="qq">说的是谁？</p>
+          <ul class="vals">
+            <li><b>个人</b> · <b>组织</b>（企业、官僚机构、军队） · <b>国家</b> · <b>国际体系</b></li>
+          </ul>
+          <p class="why">国家的规律落到个人身上，只是「环境风险」，不是命运。跨层级推理要把每一步写出来，例如：国家财政恶化 → 公职人员欠薪 → 个人收入风险。</p>
+        </div>
+      </div>
+      <div class="axis">
+        <div class="ax" aria-hidden="true">P</div>
+        <div>
+          <h3>P · 周期相位</h3>
+          <p class="qq">处在兴衰周期的哪一段？</p>
+          <ul class="vals">
+            <li><b>扩张</b> → <b>饱和（滞胀）</b> → <b>危机</b> → <b>萧条-重组</b></li>
+          </ul>
+          <p class="why">只对国家和国际体系有意义。判断相位要看趋势，至少要有两个时间点；只有一个时间点时，只能给出「提示」。</p>
+        </div>
+      </div>
+      <div class="axis">
+        <div class="ax" aria-hidden="true">F</div>
+        <div>
+          <h3>F · 功能维度</h3>
+          <p class="qq">哪几根支柱在承压？</p>
+          <ul class="vals dims">
+            <li><b>D1 财政汲取与货币信用</b>：国家能否持续地拿到运转所需的钱？</li>
+            <li><b>D2 暴力垄断</b>：军队和警察还管用、还养得起吗？</li>
+            <li><b>D3 精英循环与合法性</b>：位子够不够分，交接规则清不清楚，统治的说法还有没有人信？</li>
+            <li><b>D4 民生与人口</b>：普通人的生活还有多少余量？</li>
+            <li><b>D5 内部人避险</b>：掌权者自己是否在把资产和家人往外转移？</li>
+            <li><b>D6 外部均势</b>：相对实力在升还是在降，对外承诺是否超出能力？</li>
+            <li><b>D7 能源-技术底座</b>：承载力、技术代差、维持复杂系统的成本。</li>
+          </ul>
+          <p class="why">一个问题通常只涉及两三个维度，不必七个都填。</p>
+        </div>
+      </div>
+      <div class="ex">
+        <b>例子：明末，1630 年</b>
+        <p>T 局势 · L 国家 · P 危机 · F 以 D1 财政、D2 暴力、D4 民生为主。</p>
+        <button type="button" class="lnk" data-pick="ming-late-1630">在「坐标读数」里看明末的压力画像 →</button>
+      </div>
+
+      <h2>提问之后会发生什么</h2>
+      <ol class="steps">
+        <li><b>定坐标</b>：先给出 (T, L, P, F)，并说明相位的依据。</li>
+        <li><b>找机制</b>：机制卡是从《史记》《资治通鉴》、两次世界大战、宗教史、科技史中提炼出的规律，模型从中挑出相关的一两张，并核对每张卡的「边界/反例」。</li>
+        <li><b>打分</b>：把相关指标按 0–3 打分（0 没有压力，3 极端），每个分数写明依据和证据等级。</li>
+        <li><b>找类比</b>：在案例库里找压力画像最像的历史案例，并且至少看一个反例：信号相同，结局却不同。</li>
+        <li><b>查参数</b>：古今哪些条件已经变了（核武器、央行与法币、人口转型……），类比从哪里开始不成立。</li>
+        <li><b>分层结论</b>：把事实、推断、假设和结论分开写，给出把握程度，最后列出「会推翻这个判断的证据」。</li>
+      </ol>
+      <p class="why">模型每用一次工具（查指标、读机制卡、打分、找类比、联网搜索），回答上方就多一行「· …」。它给你的问题打完分后，「坐标读数」里会出现「本次分析」。</p>
+
+      <h2 id="g-read">怎么读「坐标读数」</h2>
+      <dl class="readhow">
+        <dt>大数字</dt><dd>加权总压力，0–3。低于 0.75 提示扩张/稳定；0.75–1.5 提示饱和/滞胀；1.5 以上且 D2 或 D3 达到 2 分，提示危机。只看一个时间点，所以只是提示。</dd>
+        <dt>七条压力条</dt><dd>每个维度的平均分，证据越可靠权重越高。「3/5」表示这个维度的 5 项指标里评了 3 项。</dd>
+        <dt>最相似的历史案例</dt><dd>相似度 0–1（至少要有 3 个维度可比），以及那个案例后来的结局、从快照年份到结局隔了多少年。</dd>
+        <dt>被触发的机制卡</dt><dd>有指标达到 2 分时，对应的机制卡。点一下可以看全文和它的反例。</dd>
+        <dt>顶部的选择框</dt><dd>切换案例库里的历史案例。</dd>
+      </dl>
+
+      <h2>要记住</h2>
+      <ul class="vals">
+        <li>案例库很小，相似度只是启发，不是概率。</li>
+        <li>古代数字多是间接推算的；当下的情况要联网核实，查不到的会标「未核实」。</li>
+        <li>不预言具体日期，也不给投资建议。</li>
+      </ul>
+    </section>
+    <section class="pane" id="p-read" role="tabpanel" hidden>
       <select id="pick" aria-label="选择案例"></select>
       <div id="reading"><p class="small">载入数据中…</p></div>
     </section>
