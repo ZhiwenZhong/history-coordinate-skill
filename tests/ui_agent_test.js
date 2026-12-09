@@ -351,6 +351,11 @@ async function main() {
       [chunk({ tool_calls: [{ index: 0, id: "w2", type: "function", function: { name: "web_search", arguments: '{"query":"x"}' } }] }, "tool_calls")],
       [chunk({ content: "没搜到，标注未核实。" }, "stop")]]) });
     assert.strictEqual(r2.messages[2].content, "ERROR: 搜索失败：HTTP 502");
+    // at most maxSearches a question; Wikipedia gets plain-keyword advice
+    assert(ws.description.includes("不支持 site:"));
+    const capped = A.tools(H, {}, { search: async () => ({ provider: "wikipedia", results: [] }), maxSearches: 2 }).find(t => t.name === "web_search");
+    await capped.run({ query: "a" }); await capped.run({ query: "b" });
+    await assert.rejects(capped.run({ query: "c" }), /上限/);
     assert.strictEqual(r2.text, "没搜到，标注未核实。");
   }
 

@@ -86,7 +86,7 @@ hcs psi data/examples/psi_SYNTHETIC.csv --baseline 1960   # 结构-人口政治�
 
 **公开网站**：https://zhiwenzhong.github.io/history-coordinate-skill/ ——任何人都可以直接提问，站长和访问者都不付费：
 
-- **免费（默认）**：由 Google 的 Gemini 4 Hydrogen 回答；它太忙或当天的免费额度用完时，自动改用 Gemini 3.8 Flash（每个模型的免费额度分开计算）。访问者不需要登录或 API key。请求经过一个小中继（`relay/`，Cloudflare Worker），中继保管站长的 Gemini 免费层 key，并把请求转给 Google。所有访问者共享每日免费额度，用完后页面会提示改用自己的 key。按 Google 免费层条款，问题可能被 Google 用于改进其产品，页面上有提示。
+- **免费（默认）**：由 Google 的 Gemini 4 Hydrogen 回答；当天的免费额度用完，或重试两次仍然太忙时，自动改用备用的 Gemini 3.8 Flash（每个模型的免费额度分开计算；Flash 的免费层明显更慢）。访问者不需要登录或 API key。请求经过一个小中继（`relay/`，Cloudflare Worker），中继保管站长的 Gemini 免费层 key，并把请求转给 Google。所有访问者共享每日免费额度，用完后页面会提示改用自己的 key。按 Google 免费层条款，问题可能被 Google 用于改进其产品，页面上有提示。
 - **自己的 Anthropic API key**：在「设置」中填入 [API key](https://console.anthropic.com/settings/keys)，由 Claude 回答（默认 Opus 5.5）。key 只存在浏览器里，只发送给 `api.anthropic.com`，费用计入访问者自己的账户。
 
 「快速 / 标准 / 深入」对应 effort low / medium / high（免费模式下为 low / medium / xhigh，模型不支持的档位由中继降到它支持的最高一档；若被拒绝，自动不带该参数重试）。

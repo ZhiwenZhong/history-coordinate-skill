@@ -337,8 +337,9 @@ async function ask(q) {
       const r = await A.runSample({ sample, system, msgs: [...state.msgs, user], tools, tier: state.tier, onText, signal: ctrl.signal });
       text = r.text || text; note = r.note;
     } else if (isFree) {
-      // Busy or out of free quota: ask the next free model from the start (one quick retry first when there is
-      // one). A model sees its own earlier tool turns; another model gets the conversation as plain text.
+      // Out of free quota, or still busy after the usual retries: ask the next free model from the start (the
+      // backup is much slower on the free tier, so the first choice gets its retries). A model sees its own earlier
+      // tool turns; another model gets the conversation as plain text.
       const order = freeOrder();
       let r = null, m = null, why = "";
       for (let i = 0; !r; i++) {
@@ -347,13 +348,13 @@ async function ask(q) {
         const history = [...(state.fapiModel === m.id ? state.fapi : textHistory()), user];
         try {
           r = await A.runRelay({ url: relay + "/chat", model: m.id, effort: A.FREE_EFFORT[state.tier], system, history, tools, onText, signal,
-            retryDelays: next ? [2000] : [3000, 8000], onRetry: n => hooks.log(`${m.name} 繁忙，稍等后第 ${n} 次重试…`) });
+            onRetry: n => hooks.log(`${m.name} 繁忙，稍等后第 ${n} 次重试…`) });
         } catch (e) {
           const k = quotaKind(e);
           if (k === "daily") { state.spent[m.id] = nextPacificMidnight(); save(); }
           if (!next || !k || signal.aborted) throw e;
           why = k === "busy" ? "太忙" : k === "daily" ? "今天的免费额度用完了" : "额度暂时用完了";
-          hooks.log(`${m.name} ${why}，改用 ${next.name}`);
+          hooks.log(`${m.name} ${why}，改用备用模型 ${next.name}，回答可能要慢一些`);
           onText("");
         }
       }
